@@ -36,7 +36,7 @@
   `# FIXME` line, and a short default for `evalPackages`.
 - The ghc-wasm-meta module makes the bindist's `ghc --info` report the
   `ghc-internal` id of its own database, which cabal 3.18 checks.
-- Pins: haskell.nix `ebf9326`, nixpkgs `ac588ef` (nixos-26.05),
+- Pins: haskell.nix `8e273fa`, nixpkgs `ac588ef` (nixos-26.05),
   ghc-wasm-meta `8079eb96`.
 
 ### Changed (breaking)
