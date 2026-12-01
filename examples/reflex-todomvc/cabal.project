@@ -1,12 +1,28 @@
 packages: .
 
-allow-newer: *:*
+if impl(ghc == 9.14.*)
+  allow-newer:
+    -- Waiting for 0.0.9.0 Hackage release
+    -- https://github.com/reflex-frp/patch/pull/66
+    -- https://github.com/reflex-frp/patch/pull/70
+    patch:base,
+    patch:containers,
+    -- Waiting for 0.9.9.3 Hackage release
+    -- https://github.com/ghcjs/ghcjs-dom/issues/115
+    ghcjs-dom:containers,
+    -- Unmerged: https://github.com/obsidiansystems/dependent-sum-template/pull/15
+    dependent-sum-template:template-haskell,
+    -- Hackage release is lagging significantly due to change of maintainer
+    -- (which is why we're already applying initialSyncDepth patch)
+    -- https://github.com/haskell-wasm/jsaddle-wasm/pull/7
+    -- https://github.com/haskell-wasm/jsaddle-wasm/issues/6
+    jsaddle-wasm:aeson,
+    jsaddle-wasm:template-haskell,
+    jsaddle-wasm:ghc-experimental,
 
--- prim-uniq 0.2 predates the EqP/OrdP superclasses of some 1.1;
--- reflex 0.9.4.1 predates the class hierarchy of semialign 1.4
-constraints:
-    some < 1.1
-  , semialign < 1.4
+allow-newer:
+  -- Needs bump: https://github.com/basvandijk/monad-control/issues/66
+  monad-control:transformers-compat,
 
 if !arch(wasm32)
   package reflex-dom
