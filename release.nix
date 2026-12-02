@@ -5,17 +5,20 @@
 #
 # A stock Nix builds every attribute here. The fine-grained example's
 # libraries need one carrying dynamic derivations, so they appear only
-# there, and `fine-grained.run` builds them on any other machine.
+# there, and `fine-grained.run` builds them on any other machine. Every
+# fine-grained row, the reflex-todomvc example's included, needs
+# `--arg fine-grained true`.
 #
 #   nix-build release.nix -A all
 #   nix-build release.nix -A checks
 #   nix-build release.nix -A reflex-todomvc.build.haskell-nix.ghc912.wasi32
-#   nix-build release.nix -A fine-grained.run
+#   nix-build release.nix --arg fine-grained true -A fine-grained.run
 #
 # `all` is a directory of symlinks to every other attribute, so one build
 # realises everything and names what it realised.
 { system ? builtins.currentSystem
 , inputs ? import ./inputs.nix { inherit system; }
+, fine-grained ? false
 }:
 
 let pkgs = (import ./default.nix { inherit system inputs; } {}).pkgs;
@@ -42,19 +45,21 @@ let pkgs = (import ./default.nix { inherit system inputs; } {}).pkgs;
       checks = import ./tests { inherit system inputs; };
 
       reflex-todomvc = import ./examples/reflex-todomvc/release.nix {
-        inherit system;
+        inherit system fine-grained;
       };
+
+    } // lib.optionalAttrs fine-grained {
 
       # The tool and the wrapper build anywhere. The libraries read
       # `builtins.outputOf`, so they join them only where the Nix reading
       # this carries dynamic derivations, and the wrapper builds them
       # anywhere else.
-      #fine-grained =
-      #  let example = import ./examples/fine-grained { inherit system inputs; };
-      #  in { inherit (example) nix run; }
-      #     // lib.optionalAttrs (builtins ? outputOf) {
-      #       inherit (example) library-nixpkgs library-haskell-nix;
-      #     };
+      fine-grained =
+        let example = import ./examples/fine-grained { inherit system inputs; };
+        in { inherit (example) nix run; }
+           // lib.optionalAttrs (builtins ? outputOf) {
+             inherit (example) library-nixpkgs library-haskell-nix;
+           };
 
     };
 
