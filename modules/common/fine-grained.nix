@@ -26,7 +26,9 @@ in {
     description = ''
       Experimental: builds the selected packages one module at a time, so
       that a change to one module rebuilds one module. Evaluation reads
-      `builtins.outputOf`, and the builds need the Nix of `nix` below.
+      `builtins.outputOf`, and the builds need Nix 2.36 or later with
+      `ca-derivations` and `dynamic-derivations` on, or the Nix of `nix`
+      below.
 
       The modules hold the ways of one `Setup build`, so a package that
       keeps `packages.<name>.enableLibraryProfiling` on compiles every
@@ -102,9 +104,10 @@ in {
           default = config.fine-grained.sandstone.nix;
           defaultText = fenced-code ''<sandstone>.nix'';
           description = ''
-            The Nix that these builds need, with dynamic derivations and
-            the `builder-rpc-v0` system feature. Build it and run it as
-            the daemon, or drive a store of its own with it.
+            A Nix with dynamic derivations and the `builder-rpc-v0`
+            system feature, the one sandstone pins. Build it and run it
+            as the daemon, or drive a store of its own with it. A daemon
+            on Nix 2.36 or later with the features on needs neither.
           '';
         };
 

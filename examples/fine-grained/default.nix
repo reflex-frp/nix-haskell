@@ -1,9 +1,15 @@
 # Build the library one module at a time, under either driver.
 #
 # Evaluation reads `builtins.outputOf`, and the builds need the
-# `builder-rpc-v0` system feature. A stock daemon does neither, so `run`
-# carries a Nix that does both and drives a store of its own. Set
-# `NIX_DYNAMIC_DRV_STORE` to put that store somewhere else.
+# `builder-rpc-v0` system feature. A daemon on Nix 2.36 or later does both
+# once it enables `ca-derivations` and `dynamic-derivations`:
+#
+#   nix build -f examples/fine-grained library-nixpkgs
+#   nix build -f examples/fine-grained library-haskell-nix
+#
+# For any other daemon, `run` carries a Nix that does both and drives a
+# store of its own. Set `NIX_DYNAMIC_DRV_STORE` to put that store
+# somewhere else.
 #
 #   nix-build examples/fine-grained -A run
 #   ./result/bin/fine-grained-nix build -f examples/fine-grained library-nixpkgs

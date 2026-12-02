@@ -2552,8 +2552,9 @@ Lines to append to \f[CR]cabal.project\f[R].
 .SS fine\-grained
 Experimental: builds the selected packages one module at a time, so that
 a change to one module rebuilds one module.
-Evaluation reads \f[CR]builtins.outputOf\f[R], and the builds need the
-Nix of \f[CR]nix\f[R] below.
+Evaluation reads \f[CR]builtins.outputOf\f[R], and the builds need Nix
+2.36 or later with \f[CR]ca\-derivations\f[R] and
+\f[CR]dynamic\-derivations\f[R] on, or the Nix of \f[CR]nix\f[R] below.
 .PP
 The modules hold the ways of one \f[CR]Setup build\f[R], so a package
 that keeps \f[CR]packages.<name>.enableLibraryProfiling\f[R] on compiles
@@ -2709,9 +2710,10 @@ args: import \(dq${nix\-haskell\-libs}/nixpkgs/fine\-grained/intermediates.nix\(
 /modules/common
 .UE \c
 .SS fine\-grained.nix
-The Nix that these builds need, with dynamic derivations and the
-\f[CR]builder\-rpc\-v0\f[R] system feature.
+A Nix with dynamic derivations and the \f[CR]builder\-rpc\-v0\f[R]
+system feature, the one sandstone pins.
 Build it and run it as the daemon, or drive a store of its own with it.
+A daemon on Nix 2.36 or later with the features on needs neither.
 .PP
 \f[I]Type:\f[R] package
 .PP
