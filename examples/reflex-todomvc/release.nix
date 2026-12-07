@@ -10,14 +10,15 @@
 #   nix-build release.nix -A bundle
 #   nix-build release.nix -A build.haskell-nix.ghc912.wasi32
 #   nix-build release.nix -A bundle.haskell-nix.ghc912.wasi32.optimized
-#   nix-build release.nix -A fine-grained.haskell-nix.ghc912
+#   nix-build release.nix --arg fine-grained true -A fine-grained.haskell-nix.ghc912
 #
 # `wasm-meta` is the same matrix with the wasm target's compiler taken from
 # the ghc-wasm-meta pin instead of the driver's own.
 #
 # `fine-grained` is the native executable per driver and compiler, with the
 # library built one module per derivation. Those rows appear only where the
-# Nix reading this carries dynamic derivations, like the root release.
+# Nix reading this carries dynamic derivations, like the root release, and
+# only with `--arg fine-grained true`.
 #
 # Combinations that cannot work are absent rather than failing. The nixpkgs
 # driver has no 9.14 Haskell package set worth building against. That
@@ -25,6 +26,7 @@
 # only through the ghc-wasm-meta pin.
 { system ? builtins.currentSystem
 , inputs ? import ./inputs.nix { inherit system; }
+, fine-grained ? false
 }:
 
 let nix-haskell = import ../.. { inherit system inputs; };
@@ -204,19 +206,19 @@ in {
 
   shell-build = matrix shellBuilt;
 
-} // lib.optionalAttrs (builtins ? outputOf) {
+} // lib.optionalAttrs (fine-grained && builtins ? outputOf) {
 
-  #fine-grained = walkable {
+  fine-grained = walkable {
 
-  #  haskell-nix = {
-  #    ghc912 = fineGrainedBuilt "haskell-nix" "9.12";
-  #    ghc914 = fineGrainedBuilt "haskell-nix" "9.14";
-  #  };
+    haskell-nix = {
+      ghc912 = fineGrainedBuilt "haskell-nix" "9.12";
+      ghc914 = fineGrainedBuilt "haskell-nix" "9.14";
+    };
 
-  #  nixpkgs = {
-  #    ghc912 = fineGrainedBuilt "nixpkgs" "9.12";
-  #  };
+    nixpkgs = {
+      ghc912 = fineGrainedBuilt "nixpkgs" "9.12";
+    };
 
-  #};
+  };
 
 }

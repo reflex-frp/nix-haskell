@@ -393,19 +393,26 @@ option, a field set under `nixpkgs.fine-grained` or
 platforms are never built this way: a plan runs the Setup of the build
 platform, and its modules compile where the build runs.
 
-The feature is experimental, and off by default, because it needs more
-than a stock Nix:
+The feature is experimental, and off by default, because it needs Nix 2.36
+or later with experimental features that a stock configuration leaves off:
 
 - Evaluation reads `builtins.outputOf`, so the evaluator needs the
   `dynamic-derivations` experimental feature.
 - A plan is a text-hashed content-addressed derivation, so the store needs
   `ca-derivations` and `dynamic-derivations`. A daemon decides that for
   itself, and a client flag does not override it.
-- A plan's builder speaks `builder-rpc-v0`, a system feature that only the
-  Nix sandstone pins carries.
+- A plan's builder speaks `builder-rpc-v0`, a system feature that Nix 2.36
+  and later turns on together with `dynamic-derivations`.
 
-`fine-grained.nix` is that Nix, and `fine-grained.run` wraps it as
-`bin/fine-grained-nix`; the example exposes both:
+A daemon on such a Nix runs the builds once its `nix.conf` holds this line:
+
+```
+extra-experimental-features = ca-derivations dynamic-derivations
+```
+
+For any other daemon, `fine-grained.nix` is a Nix that carries the
+features, the one sandstone pins. `fine-grained.run` wraps it as
+`bin/fine-grained-nix`, and the example exposes both:
 
 ```console
 $ nix-build examples/fine-grained -A run

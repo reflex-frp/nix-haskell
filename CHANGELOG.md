@@ -71,6 +71,11 @@
   target that haskell.nix's nixpkgs spells differently could keep its `-L`
   paths in the native `NIX_LDFLAGS`. The hook now reads the target
   prefixes from the cross compilers.
+- On Nix 2.36, the daemon refused the derivation of each module that a
+  fine-grained plan wrote, because its input paths were out of sorted
+  order. Sandstone now sorts store paths as Nix does. A Nix 2.36 daemon
+  with `ca-derivations` and `dynamic-derivations` on now runs the builds
+  without `fine-grained.nix`.
 
 ## Release 1.0
 
