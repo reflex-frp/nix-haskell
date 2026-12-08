@@ -21,7 +21,7 @@ let prefix = message-prefix {};
 
 in {
 
-  fine-grained = mkOption {
+  project.fine-grained = mkOption {
     default = {};
     description = ''
       Experimental: builds the selected packages one module at a time, so
@@ -38,29 +38,23 @@ in {
       options = {
 
         enable = mkOption {
-          type = types.bool;
-          default = false;
+          type = types.enum [ "off" "local" "all" ];
+          default = "off";
           # The warning rides on the read of an enabled value, so every
           # driver that consults the option states it.
-          apply = enabled:
-            if enabled
-            then warn fineGrainedExperimental enabled
-            else enabled;
+          apply = scope:
+            if scope != "off"
+            then warn fineGrainedExperimental scope
+            else scope;
           description = ''
-            Whether to build the packages `packages` names module by
-            module. Off leaves the drivers' own build paths in place.
-          '';
-        };
+            Which packages to build module by module:
 
-        packages = mkOption {
-          type = types.nullOr (types.listOf types.str);
-          default = null;
-          defaultText = literalMD "every local package";
-          example = [ "frontend" "common" ];
-          description = ''
-            The packages built module by module, by cabal package name.
-            `null` takes every local package, and `[]` takes none. Cross
-            platforms are never built this way.
+            - `"off"`: none, so the drivers keep their own build paths
+            - `"local"`: the project's local packages
+            - `"all"`: the local packages and every package they depend on
+
+            `packages.<name>.fine-grained.enable` decides for one package.
+            Cross platforms are never built this way.
           '';
         };
 
@@ -185,6 +179,24 @@ in {
 
       };
     };
+  };
+
+  package.fine-grained = mkOption {
+    type = types.submodule {
+      options.enable = mkOption {
+        type = types.nullOr types.bool;
+        default = null;
+        description = ''
+          Whether to build this package module by module. `null` follows
+          the top-level `fine-grained.enable`. Under `platforms` it has no
+          effect, because cross platforms are never built this way.
+        '';
+      };
+    };
+    default = {};
+    description = ''
+      Fine-grained builds for this package.
+    '';
   };
 
 }

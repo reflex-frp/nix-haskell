@@ -20,6 +20,16 @@
   turns on everywhere, for one driver, or for one platform. The
   `shipped-spec` check covers which driver and platform each setting
   reaches.
+- `content-addressed`, which builds packages content-addressed: `"off"`,
+  `"local"` or `"all"`. It follows `fine-grained.enable` unless set.
+  `packages.<name>.contentAddressed` decides for one package, and
+  otherwise follows that package's `fine-grained.enable`.
+- `packages.<name>.fine-grained.enable`, which decides for one package
+  whether it is built module by module.
+- Release rows in `examples/reflex-todomvc` for every scope of
+  `content-addressed` and `fine-grained.enable`, and for a package that
+  decides for itself. `--arg content-addressed true` adds the rows without
+  fine-grained builds.
 
 ### Changed
 
@@ -53,6 +63,10 @@
   are gone, and so are `patch-module` and `under`.
   `(import "${nix-haskell-patches}/js/splitmix" { drivers = [ "haskell-nix" ]; })`
   is now `haskell-nix.patches.splitmix.enable = true`.
+- `fine-grained.enable` takes `"off"`, `"local"` or `"all"`, not a
+  boolean. `true` is now `"local"`, and `"all"` also builds every
+  dependency module by module. `fine-grained.packages` is gone. A package
+  decides for itself with `packages.<name>.fine-grained.enable`.
 - `libs/nixpkgs/project-file.nix` no longer takes a `parser` argument.
 - The haskell.nix driver's wasm wrapper in the shell is
   `wasm32-unknown-wasip1`, not `wasm32-unknown-wasi`. haskell.nix's

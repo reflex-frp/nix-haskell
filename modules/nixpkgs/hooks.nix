@@ -219,8 +219,9 @@ with (import ../../libs/common { inherit lib; });
     description = ''
       The overlays that extend the package set. The call's
       `overlays` field carries every generated overlay, with
-      `overrides` last and a fine-grained wrap after it. Replace
-      it to prepend, reorder, drop or wrap them.
+      `overrides` last, then the fine-grained wrap and the
+      content-addressing wrap. Replace it to prepend, reorder, drop
+      or wrap them.
     '';
     example = fenced-code ''{ overlays }: [ (self: super: { chrome-test-utils = null; }) ] ++ overlays'';
   };

@@ -269,14 +269,28 @@ let compose = pkgs.haskell.lib.compose;
       ghc = haskellPackages.ghc;
     };
 
+    # The project's own packages, without the source-repository-packages.
+    localNames = lib.attrNames (lib.filterAttrs (_: p: !p.external) discovered);
+
+    # The local packages and every Haskell package they build against, read
+    # from the set before the fine-grained and content-addressing wraps.
+    # shortcut: names a dependency by its pname, which misses one that the
+    # set keeps under another attribute; key by attribute once that matters.
+    allNames =
+      lib.unique (localNames ++ map (dependency: dependency.pname)
+        (lib.concatMap (name: haskellDependencyClosure unwrapped.${name}) localNames));
+
     # Native packages only. A plan builds Setup with the compiler it
     # configures with, and a cross set's Setup cannot run on the builder.
     fineGrainedNames =
-      if platform != null || !fineGrained.enable
+      if platform != null
       then []
-      else if fineGrained.packages != null
-      then fineGrained.packages
-      else lib.attrNames (lib.filterAttrs (_: p: !p.external) discovered);
+      else import ../fine-grained/packages.nix { inherit lib; } {
+        scope = fineGrained.enable;
+        local = localNames;
+        all = allNames;
+        inherit packages;
+      };
 
     # This overlay comes last, so that each plan reads the package as it
     # builds. The names come from the selection, never from a package value.
@@ -301,7 +315,7 @@ let compose = pkgs.haskell.lib.compose;
                 };
 
             in if !(super ? ${name}) || package == null
-               then throw (prefix ("`fine-grained.packages` names a package the"
+               then throw (prefix ("fine-grained builds select a package the"
                       + " set carries no build for: ${name}"))
                else compose.overrideCabal (_: {
                       previousIntermediates = builtins.outputOf intermediates.outPath "out";
@@ -309,13 +323,43 @@ let compose = pkgs.haskell.lib.compose;
 
       in lib.genAttrs fineGrainedNames plan;
 
-    projectOverlays =
+    # ------------------------------------------------------------------------
+    # Content addressing
+    # ------------------------------------------------------------------------
+
+    contentAddressedNames =
+      import ../content-addressed/packages.nix { inherit lib; } {
+        scope = common.content-addressed;
+        local = localNames;
+        all = allNames;
+        inherit packages;
+      };
+
+    # The last overlay, since an `overrideCabal` after it would drop the
+    # change. The names must not read a package, which reads `self`.
+    contentAddressedOverlay = _: super:
+      let wrap = name:
+            if super.${name} == null
+            then null
+            else import ./content-addressed.nix super.${name};
+      in lib.genAttrs (lib.filter (name: super ? ${name}) contentAddressedNames) wrap;
+
+    # Every overlay up to the project's own `overrides`.
+    generatedOverlays =
       lib.optional options.exact-configuration exactConfigurationOverlay
       ++ [ localPackagesOverlay srpOverlay hackageOverlay extraDefaultsOverlay packageTweaksOverlay ]
       ++ lib.optional (common.ghcOptions != []) ghcOptionsOverlay
       ++ lib.optional (options.package-arguments != {}) packageArgumentsOverlay
-      ++ options.overrides
-      ++ lib.optional (fineGrainedNames != []) fineGrainedOverlay;
+      ++ options.overrides;
+
+    # The set without the two wraps, which `allNames` reads.
+    unwrapped = haskellPackages.extend (lib.composeManyExtensions
+      (options.project-overlays { overlays = generatedOverlays; }));
+
+    projectOverlays =
+      generatedOverlays
+      ++ lib.optional (fineGrainedNames != []) fineGrainedOverlay
+      ++ lib.optional (contentAddressedNames != []) contentAddressedOverlay;
 
     hp = haskellPackages.extend (lib.composeManyExtensions
       (options.project-overlays { overlays = projectOverlays; }));

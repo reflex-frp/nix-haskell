@@ -3,6 +3,8 @@
 # `preBuild`. Every argument is a resolved value:
 #
 # - `fine-grained`: the option values
+# - `packages`: the per-package fields, whose `fine-grained.enable`
+#   decides over the scope
 # - `project`: the project evaluated without the module this returns
 # - `haskellLib`: haskell.nix's own lib
 # - `pkgs`: the package set the plans' tools come from
@@ -14,6 +16,7 @@
 #
 #   import ./driver.nix { inherit lib; } {
 #     fine-grained = config.fine-grained;
+#     packages = config.haskell-nix.packages;
 #     project = <the plain project>;
 #     haskellLib = config.haskell-nix.lib;
 #     pkgs = config.haskell-nix.nixpkgs;
@@ -23,7 +26,7 @@
 #      }
 { lib }:
 
-{ fine-grained, project, haskellLib, pkgs }:
+{ fine-grained, packages, project, haskellLib, pkgs }:
 
 with (import ../../common { inherit lib; });
 
@@ -40,38 +43,46 @@ let prefix = message-prefix { driver = "haskell.nix"; };
     hasLibrary = entry:
       (entry.components or { ${entry.component-name or "lib"} = {}; }) ? lib;
 
-    localLibraries = lib.filter
-      (entry: entry.type == "configured" && entry.style == "local" && hasLibrary entry)
+    # Every library the plan builds. The compiler's own are pre-existing.
+    libraries = lib.filter
+      (entry: entry.type == "configured" && hasLibrary entry)
       pkgSet.plan-json.install-plan;
+
+    localLibraries = lib.filter (entry: entry.style == "local") libraries;
 
     libraryEntry = name:
       lib.findFirst (entry: entry.pkg-name == name)
-        (throw (prefix ("`fine-grained.packages` names a package the"
-          + " project's plan carries no local library for: ${name}")))
-        localLibraries;
+        (throw (prefix ("fine-grained builds select a package the"
+          + " project's plan builds no library for: ${name}")))
+        libraries;
 
     generated = name:
       pkgSet.packages.${(libraryEntry name).id}.cabal-generator != null;
 
     hpackCost = name: prefix ("fine-grained builds skip `${name}`: its"
       + " cabal file is generated, and a plan configures the source as"
-      + " it stands. Name it in `fine-grained.packages` to keep it.");
+      + " it stands. Set `packages.${name}.fine-grained.enable = true`"
+      + " to keep it.");
 
     # A plan configures the source as it stands, so a generated cabal
-    # file defeats it. `null` skips such a package. A selection that
-    # names one keeps it, plan and all.
+    # file defeats it. The scope skips such a package. A package that
+    # enables itself keeps it, plan and all.
     discovered = lib.filter
       (name: !generated name || lib.warn (hpackCost name) false)
       (lib.unique (map (entry: entry.pkg-name) localLibraries));
 
-    # A stack project defines no `plan-json`, so `null` selects nothing
-    # there, and a stated selection throws through `libraryEntry`.
-    names =
-      if fine-grained.packages != null
-      then fine-grained.packages
-      else if planDefined
-      then discovered
-      else [];
+    # A stack project defines no `plan-json`, so the scope selects nothing
+    # there, and a package that enables itself throws through `libraryEntry`.
+    planned = names: if planDefined then names else [];
+
+    nonLocal = map (entry: entry.pkg-name) (lib.filter (entry: entry.style != "local") libraries);
+
+    names = import ../../fine-grained/packages.nix { inherit lib; } {
+      scope = fine-grained.enable;
+      local = planned discovered;
+      all = planned (lib.unique (discovered ++ nonLocal));
+      inherit packages;
+    };
 
     plan = name:
       let entry = libraryEntry name;

@@ -19,6 +19,7 @@ import ../prelude { inherit lib; } // {
   message-prefix = import ./message-prefix.nix;
   paths = import ./upstream-paths.nix;
   scoped-options = import ./scoped-options.nix { inherit lib; };
+  scoped-packages = import ./scoped-packages.nix { inherit lib; };
   thunk = import ../thunk.nix;
   thunks = import ../thunks.nix;
 }

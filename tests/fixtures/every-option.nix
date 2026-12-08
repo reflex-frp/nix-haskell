@@ -51,6 +51,8 @@
       enableSeparateDataOutput = false;
       enableLibraryForGhci = false;
       hardeningDisable = [ "format" ];
+      contentAddressed = false;
+      fine-grained.enable = false;
       previousIntermediates = "/var/empty";
       preUnpack = "echo every-option pre-unpack";
       postUnpack = "echo every-option post-unpack";
@@ -73,6 +75,10 @@
       components.exes.every-option.closure-compiler.externs = [ ./every-option-externs.js ];
     };
     absent-package.doCheck = false;
+    dep-a = {
+      contentAddressed = false;
+      fine-grained.enable = false;
+    };
   };
 
   shell = {
@@ -123,12 +129,11 @@
   haskell-nix.packages.every-option.doQuickjump = true;
   nixpkgs.packages.every-option.doHoogle = true;
 
-  # A selection that names no package. The fixture then holds these options
-  # without a Nix that carries dynamic derivations.
-  fine-grained = {
-    enable = true;
-    packages = [];
-  };
+  # Every local package opts out in `packages`. The fixture then holds
+  # these options without a Nix that carries dynamic derivations or
+  # `ca-derivations`.
+  fine-grained.enable = "local";
+  content-addressed = "local";
 
   inputs.every-option-fixture = ./dep-a;
 

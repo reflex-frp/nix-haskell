@@ -163,6 +163,9 @@ let buildPhases = build-phases;
         type = types.nullOr (types.listOf types.str);
         example = [ "format" ];
         description = "Hardening flags to disable when building the package."; }
+      { name = "contentAddressed";
+        via = "a content-addressed `overrideAttrs` of the package derivation, in the last overlay of the set";
+        description = "Whether to build the package content-addressed, which needs Nix's `ca-derivations`. The default follows this package's `fine-grained.enable`, then the top-level `content-addressed`."; }
     ];
 
 in {

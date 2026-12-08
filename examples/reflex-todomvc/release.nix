@@ -10,15 +10,21 @@
 #   nix-build release.nix -A bundle
 #   nix-build release.nix -A build.haskell-nix.ghc912.wasi32
 #   nix-build release.nix -A bundle.haskell-nix.ghc912.wasi32.optimized
-#   nix-build release.nix --arg fine-grained true -A fine-grained.haskell-nix.ghc912
+#   nix-build release.nix --arg content-addressed true -A content-addressed.local.nixpkgs.ghc912
+#   nix-build release.nix --arg fine-grained true -A fine-grained.local.off.haskell-nix.ghc912
 #
 # `wasm-meta` is the same matrix with the wasm target's compiler taken from
 # the ghc-wasm-meta pin instead of the driver's own.
 #
-# `fine-grained` is the native executable per driver and compiler, with the
-# library built one module per derivation. Those rows appear only where the
-# Nix reading this carries dynamic derivations, like the root release, and
-# only with `--arg fine-grained true`.
+# `content-addressed` and `fine-grained` are the native executable per
+# driver and compiler, for every scope of `content-addressed` and
+# `fine-grained.enable`, and for a package that decides for itself:
+# - `content-addressed` rows need `ca-derivations`, and appear only with
+#   `--arg content-addressed true`.
+# - `fine-grained` rows are keyed by the fine-grained scope, then the
+#   content-addressed one. They appear only with `--arg fine-grained true`,
+#   and only where the Nix reading this carries dynamic derivations, like
+#   the root release.
 #
 # Combinations that cannot work are absent rather than failing. The nixpkgs
 # driver has no 9.14 Haskell package set worth building against. That
@@ -27,6 +33,7 @@
 { system ? builtins.currentSystem
 , inputs ? import ./inputs.nix { inherit system; }
 , fine-grained ? false
+, content-addressed ? false
 }:
 
 let nix-haskell = import ../.. { inherit system inputs; };
@@ -144,30 +151,34 @@ let nix-haskell = import ../.. { inherit system inputs; };
           '';
         }));
 
-    # The fine-grained variant: the selection is stated, because cabal
-    # counts the source-repository-packages as local too, and a row bounds
-    # its work to the project's own package. Haddock reads sources rather
-    # than compiled modules, and the nixpkgs driver would warn about the
-    # second read.
-    fineGrainedModule = {
-      fine-grained = {
-        enable = true;
-        packages = [ "reflex-todomvc" ];
-      };
+    # Haddock reads sources rather than compiled modules, and the nixpkgs
+    # driver would warn about the second read of a fine-grained package.
+    quietHaddock = {
       packages.reflex-todomvc.doHaddock = false;
     };
 
     # The native executable as each driver names it. The nixpkgs driver
     # builds the library and the executable in one derivation.
-    fineGrainedExe = {
+    nativeExe = {
       haskell-nix = p:
         p.haskell-nix.project.hsPkgs.reflex-todomvc.components.exes.reflex-todomvc;
       nixpkgs = p:
         p.nixpkgs.project.packages.reflex-todomvc;
     };
 
-    fineGrainedBuilt = driver: series:
-      fineGrainedExe.${driver} (variant series false [ fineGrainedModule ]);
+    # The native executable per driver and compiler, with `module` on top.
+    scopedRows = module:
+      let exe = driver: series:
+            nativeExe.${driver} (variant series false [ quietHaddock module ]);
+      in {
+        haskell-nix = {
+          ghc912 = exe "haskell-nix" "9.12";
+          ghc914 = exe "haskell-nix" "9.14";
+        };
+        nixpkgs = {
+          ghc912 = exe "nixpkgs" "9.12";
+        };
+      };
 
     # The one matrix of driver, compiler series, wasm-meta and cross targets.
     # Each result set applies its own leaf function to every cell.
@@ -206,19 +217,30 @@ in {
 
   shell-build = matrix shellBuilt;
 
+} // lib.optionalAttrs content-addressed {
+
+  content-addressed = walkable (
+    lib.genAttrs [ "local" "all" ] (scope: scopedRows { content-addressed = scope; })
+    // {
+      package = scopedRows { packages.reflex-todomvc.contentAddressed = true; };
+    });
+
 } // lib.optionalAttrs (fine-grained && builtins ? outputOf) {
 
-  fine-grained = walkable {
-
-    haskell-nix = {
-      ghc912 = fineGrainedBuilt "haskell-nix" "9.12";
-      ghc914 = fineGrainedBuilt "haskell-nix" "9.14";
-    };
-
-    nixpkgs = {
-      ghc912 = fineGrainedBuilt "nixpkgs" "9.12";
-    };
-
-  };
+  # Keyed by the fine-grained scope, then the content-addressed one.
+  fine-grained = walkable (
+    lib.genAttrs [ "local" "all" ] (fineGrainedScope:
+      lib.genAttrs [ "off" "local" "all" ] (contentAddressedScope:
+        scopedRows {
+          fine-grained.enable = fineGrainedScope;
+          content-addressed = contentAddressedScope;
+        }))
+    // {
+      package = scopedRows { packages.reflex-todomvc.fine-grained.enable = true; };
+      package-opt-out = scopedRows {
+        fine-grained.enable = "local";
+        packages.reflex-todomvc.contentAddressed = false;
+      };
+    });
 
 }

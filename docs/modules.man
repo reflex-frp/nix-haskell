@@ -556,6 +556,25 @@ Extra flags passed to \f[CR]Setup configure\f[R].
 .UR file://%3Cnix-haskell%3E/modules/common
 /modules/common
 .UE \c
+.SS packages.<name>.contentAddressed
+Whether to build the package content\-addressed, which needs Nix\(cqs
+\f[CR]ca\-derivations\f[R].
+The default follows this package\(cqs \f[CR]fine\-grained.enable\f[R],
+then the top\-level \f[CR]content\-addressed\f[R].
+\f[CR]null\f[R] leaves the default in place.
+.PP
+\f[I]Type:\f[R] null or boolean
+.PP
+\f[I]Default:\f[R]
+.IP
+.EX
+null
+.EE
+.PP
+\f[I]Declared by:\f[R] \- \c
+.UR file://%3Cnix-haskell%3E/modules/common
+/modules/common
+.UE \c
 .SS packages.<name>.doCheck
 Whether to run the package\(cqs test suites.
 \f[CR]null\f[R] leaves the default in place.
@@ -657,6 +676,39 @@ null
 .SS packages.<name>.dontStrip
 Whether to leave the produced binaries unstripped.
 \f[CR]null\f[R] leaves the default in place.
+.PP
+\f[I]Type:\f[R] null or boolean
+.PP
+\f[I]Default:\f[R]
+.IP
+.EX
+null
+.EE
+.PP
+\f[I]Declared by:\f[R] \- \c
+.UR file://%3Cnix-haskell%3E/modules/common
+/modules/common
+.UE \c
+.SS packages.<name>.fine\-grained
+Fine\-grained builds for this package.
+.PP
+\f[I]Type:\f[R] submodule
+.PP
+\f[I]Default:\f[R]
+.IP
+.EX
+{ }
+.EE
+.PP
+\f[I]Declared by:\f[R] \- \c
+.UR file://%3Cnix-haskell%3E/modules/common
+/modules/common
+.UE \c
+.SS packages.<name>.fine\-grained.enable
+Whether to build this package module by module.
+\f[CR]null\f[R] follows the top\-level \f[CR]fine\-grained.enable\f[R].
+Under \f[CR]platforms\f[R] it has no effect, because cross platforms are
+never built this way.
 .PP
 \f[I]Type:\f[R] null or boolean
 .PP
@@ -2550,6 +2602,31 @@ null
 .UR file://%3Cnix-haskell%3E/modules/compilers/ghc-wasm-meta
 /modules/compilers/ghc\-wasm\-meta
 .UE \c
+.SS content\-addressed
+Which packages to build content\-addressed, which needs Nix\(cqs
+\f[CR]ca\-derivations\f[R]:
+.IP \(bu 2
+\f[CR]\(dqoff\(dq\f[R]: none
+.IP \(bu 2
+\f[CR]\(dqlocal\(dq\f[R]: the project\(cqs local packages
+.IP \(bu 2
+\f[CR]\(dqall\(dq\f[R]: the local packages and every package they depend
+on
+.PP
+\f[CR]packages.<name>.contentAddressed\f[R] decides for one package.
+.PP
+\f[I]Type:\f[R] one of \(lqoff\(rq, \(lqlocal\(rq, \(lqall\(rq
+.PP
+\f[I]Default:\f[R]
+.IP
+.EX
+config.fine\-grained.enable
+.EE
+.PP
+\f[I]Declared by:\f[R] \- \c
+.UR file://%3Cnix-haskell%3E/modules/common
+/modules/common
+.UE \c
 .SS cross\-wrappers
 \f[B]A function, not a setting.\f[R] A project calls it and uses the
 result.
@@ -2632,38 +2709,24 @@ The drivers warn when that happens.
 /modules/common
 .UE \c
 .SS fine\-grained.enable
-Whether to build the packages \f[CR]packages\f[R] names module by
-module.
-Off leaves the drivers\(cq own build paths in place.
+Which packages to build module by module:
+.IP \(bu 2
+\f[CR]\(dqoff\(dq\f[R]: none, so the drivers keep their own build paths
+.IP \(bu 2
+\f[CR]\(dqlocal\(dq\f[R]: the project\(cqs local packages
+.IP \(bu 2
+\f[CR]\(dqall\(dq\f[R]: the local packages and every package they depend
+on
 .PP
-\f[I]Type:\f[R] boolean
+\f[CR]packages.<name>.fine\-grained.enable\f[R] decides for one package.
+Cross platforms are never built this way.
+.PP
+\f[I]Type:\f[R] one of \(lqoff\(rq, \(lqlocal\(rq, \(lqall\(rq
 .PP
 \f[I]Default:\f[R]
 .IP
 .EX
-false
-.EE
-.PP
-\f[I]Declared by:\f[R] \- \c
-.UR file://%3Cnix-haskell%3E/modules/common
-/modules/common
-.UE \c
-.SS fine\-grained.packages
-The packages built module by module, by cabal package name.
-\f[CR]null\f[R] takes every local package, and \f[CR][]\f[R] takes none.
-Cross platforms are never built this way.
-.PP
-\f[I]Type:\f[R] null or (list of string)
-.PP
-\f[I]Default:\f[R] every local package
-.PP
-\f[I]Example:\f[R]
-.IP
-.EX
-[
-  \(dqfrontend\(dq
-  \(dqcommon\(dq
-]
+\(dqoff\(dq
 .EE
 .PP
 \f[I]Declared by:\f[R] \- \c
@@ -5671,8 +5734,8 @@ This function also builds the set of every cross platform.
 .UE \c
 .SS nixpkgs.options.overrides
 Overlays over the Haskell package set (\f[CR]self: super: { ... }\f[R]),
-applied after everything the driver generates, and before a
-fine\-grained build wraps the result.
+applied after everything the driver generates, and before the
+fine\-grained and content\-addressing wraps.
 Use it for anything the common options do not cover.
 .PP
 \f[I]Type:\f[R] list of raw value
@@ -5700,7 +5763,8 @@ Assign it only to replace what the call does.
 .PP
 The overlays that extend the package set.
 The call\(cqs \f[CR]overlays\f[R] field carries every generated overlay,
-with \f[CR]overrides\f[R] last and a fine\-grained wrap after it.
+with \f[CR]overrides\f[R] last, then the fine\-grained wrap and the
+content\-addressing wrap.
 Replace it to prepend, reorder, drop or wrap them.
 .PP
 \f[I]Type:\f[R] function that evaluates to a(n) list of raw value
@@ -6911,6 +6975,25 @@ Extra flags passed to \f[CR]Setup configure\f[R].
 .UR file://%3Cnix-haskell%3E/modules/common
 /modules/common
 .UE \c
+.SS platforms.<name>.packages.<name>.contentAddressed
+Whether to build the package content\-addressed, which needs Nix\(cqs
+\f[CR]ca\-derivations\f[R].
+The default follows this package\(cqs \f[CR]fine\-grained.enable\f[R],
+then the top\-level \f[CR]content\-addressed\f[R].
+\f[CR]null\f[R] leaves the default in place.
+.PP
+\f[I]Type:\f[R] null or boolean
+.PP
+\f[I]Default:\f[R]
+.IP
+.EX
+null
+.EE
+.PP
+\f[I]Declared by:\f[R] \- \c
+.UR file://%3Cnix-haskell%3E/modules/common
+/modules/common
+.UE \c
 .SS platforms.<name>.packages.<name>.doCheck
 Whether to run the package\(cqs test suites.
 \f[CR]null\f[R] leaves the default in place.
@@ -7012,6 +7095,39 @@ null
 .SS platforms.<name>.packages.<name>.dontStrip
 Whether to leave the produced binaries unstripped.
 \f[CR]null\f[R] leaves the default in place.
+.PP
+\f[I]Type:\f[R] null or boolean
+.PP
+\f[I]Default:\f[R]
+.IP
+.EX
+null
+.EE
+.PP
+\f[I]Declared by:\f[R] \- \c
+.UR file://%3Cnix-haskell%3E/modules/common
+/modules/common
+.UE \c
+.SS platforms.<name>.packages.<name>.fine\-grained
+Fine\-grained builds for this package.
+.PP
+\f[I]Type:\f[R] submodule
+.PP
+\f[I]Default:\f[R]
+.IP
+.EX
+{ }
+.EE
+.PP
+\f[I]Declared by:\f[R] \- \c
+.UR file://%3Cnix-haskell%3E/modules/common
+/modules/common
+.UE \c
+.SS platforms.<name>.packages.<name>.fine\-grained.enable
+Whether to build this package module by module.
+\f[CR]null\f[R] follows the top\-level \f[CR]fine\-grained.enable\f[R].
+Under \f[CR]platforms\f[R] it has no effect, because cross platforms are
+never built this way.
 .PP
 \f[I]Type:\f[R] null or boolean
 .PP

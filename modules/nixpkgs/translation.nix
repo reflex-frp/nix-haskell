@@ -49,7 +49,8 @@ in {
       ghcOptions.via = "`--ghc-option` configure flags on the project's packages";
 
       "fine-grained.enable".via = "selected native packages get a sandstone plan each, in the last overlay of the set, and their builds resume from it";
-      "fine-grained.packages".via = "the selection that overlay covers; `null` is every discovered non-external package";
+      "packages.*.fine-grained".via = "decides over the scope whether that overlay covers the package, and whether the content-addressing overlay does when the package states no `contentAddressed`";
+      content-addressed.via = "the last overlay of the set builds the covered packages content-addressed; \"local\" is every discovered non-external package, \"all\" adds their Haskell dependency closure";
       "fine-grained.sandstone".via = "the checkout `tool` and `nix` default to";
       "fine-grained.tool".via = "`cabal-dyn-drv`, which every plan hands over to";
       "fine-grained.nix".via = "consumed by no build; the Nix a user runs these builds with";

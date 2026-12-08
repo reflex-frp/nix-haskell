@@ -47,8 +47,15 @@ let mkDriverDefault = import ../../libs/driver/priority.nix { inherit lib; };
 
     bundleFields = import ./bundle-fields.nix { inherit lib config topConfig; };
 
+    # The fine-grained options of the project, and the field it adds to
+    # each package.
+    fineGrained = import ./fine-grained.nix { inherit lib config topConfig pkgs; };
+
     packagesOptions = import ./packages.nix {
-      inherit lib packageFields bundleOptimizerLayer bundleOptimizersOption;
+      inherit lib bundleOptimizerLayer bundleOptimizersOption;
+      packageFields = packageFields // {
+        options = packageFields.options // fineGrained.package;
+      };
     };
 
 in {
@@ -58,7 +65,8 @@ in {
     // import ./src.nix { inherit lib pkgs config; }
     // import ./cabal-project.nix { inherit lib; }
     // import ./compiler.nix { inherit lib; }
-    // import ./fine-grained.nix { inherit lib config topConfig pkgs; }
+    // fineGrained.project
+    // import ./content-addressed.nix { inherit lib config; }
     // packagesOptions
     # `platforms` carries the `packages` option itself, not a copy, so this
     # import threads in the packages fragment's result.

@@ -21,9 +21,10 @@
 #                               nixpkgs.options.package-arguments lands on
 #                               the package derivation (pure eval)
 #   fine-grained-spec           both drivers' plan configure flags follow the
-#                               package's own fields, and a selection that
-#                               names no package changes no derivation on
-#                               either driver (evaluates the hello plan)
+#                               package's own fields, an opted-out package
+#                               changes no derivation, and content addressing
+#                               follows its scopes on either driver
+#                               (evaluates the hello plan)
 #   cross-target-row-spec       a user-supplied cross-target row is a full
 #                               target: options, registry, node opt-out,
 #                               and settings tolerance (pure eval)
@@ -473,9 +474,11 @@ let eval = import ../eval.nix { inherit system pkgs inputs; };
 
     # A plan's configure flags follow the package's own fields on both
     # drivers, and a field the project leaves unset falls back to the
-    # driver's default. A selection that names no package leaves both
-    # drivers' build paths alone; the haskell.nix half of that check
+    # driver's default. A scope whose only package opts out leaves both
+    # drivers' build paths alone, and the haskell.nix half of that check
     # evaluates the hello plan, which `hello-haskell-nix` builds anyway.
+    # Content addressing follows its scope, the fine-grained one, and
+    # what the package states for itself.
     # Nothing here reads `builtins.outputOf`, which needs a Nix that
     # carries dynamic derivations.
     fine-grained-spec =
@@ -525,16 +528,73 @@ let eval = import ../eval.nix { inherit system pkgs inputs; };
               ghc = pkgs.haskellPackages.ghc;
             };
 
-          selected = driver: read: selection:
+          selected = driver: read: module:
             read (eval [
               (import ../examples/hello/project.nix)
-              { fine-grained = selection; }
+              module
             ]).config.${driver};
 
           nixpkgsDrv = selected "nixpkgs" (c: c.project.packages.hello.drvPath);
 
           haskellNixDrv = selected "haskell-nix"
             (c: c.project.hsPkgs.hello.components.exes.hello.drvPath);
+
+          contentAddressedOf = {
+            nixpkgs = selected "nixpkgs"
+              (c: c.project.packages.hello.__contentAddressed or false);
+            haskell-nix = selected "haskell-nix"
+              (c: c.project.hsPkgs.hello.components.exes.hello.__contentAddressed or false);
+          };
+
+          # The project's only package opts out of the scope.
+          optedOut = {
+            fine-grained.enable = "local";
+            packages.hello.fine-grained.enable = false;
+          };
+
+          contentAddressedCases = {
+            "content addressing off by default" = {
+              module = {};
+              expected = false;
+            };
+            "content addressing follows its own local scope" = {
+              module = { content-addressed = "local"; };
+              expected = true;
+            };
+            "content addressing follows its own all scope" = {
+              module = { content-addressed = "all"; };
+              expected = true;
+            };
+            "content addressing follows the fine-grained scope" = {
+              module = { fine-grained.enable = "local"; };
+              expected = true;
+            };
+            "content addressing follows the package's own fine-grained" = {
+              module = { packages.hello.fine-grained.enable = true; };
+              expected = true;
+            };
+            "a package opts out of content addressing" = {
+              module = {
+                content-addressed = "local";
+                packages.hello.contentAddressed = false;
+              };
+              expected = false;
+            };
+            "a package opts out of content addressing under fine-grained" = {
+              module = {
+                fine-grained.enable = "local";
+                packages.hello.contentAddressed = false;
+              };
+              expected = false;
+            };
+          };
+
+          contentAddressedExpected = listToAttrs (concatMap
+            (driver: mapAttrsToList
+              (case: { module, expected }:
+                nameValuePair "${case} on ${driver}" (contentAddressedOf.${driver} module == expected))
+              contentAddressedCases)
+            driver-names);
 
           expected = {
             "profiling stated off" = hasInfix "--disable-library-profiling" stated;
@@ -548,13 +608,11 @@ let eval = import ../eval.nix { inherit system pkgs inputs; };
             "haskell.nix dead code stated off" = hasInfix "--disable-split-sections" statedHaskellNix;
             "haskell.nix ghc options carried" = hasInfix "--ghc-option=-Wall" statedHaskellNix;
             "haskell.nix configure flags carried" = hasInfix "--extra-flag" statedHaskellNix;
-            "empty selection changes nothing" =
-              nixpkgsDrv { enable = true; packages = []; }
-              == nixpkgsDrv { enable = false; };
-            "empty selection changes nothing on haskell.nix" =
-              haskellNixDrv { enable = true; packages = []; }
-              == haskellNixDrv { enable = false; };
-          };
+            "an opted-out package changes nothing" =
+              nixpkgsDrv optedOut == nixpkgsDrv {};
+            "an opted-out package changes nothing on haskell.nix" =
+              haskellNixDrv optedOut == haskellNixDrv {};
+          } // contentAddressedExpected;
 
           failed = attrNames (filterAttrs (_: holds: ! holds) expected);
 

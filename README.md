@@ -207,7 +207,8 @@ Fields: `flags`, `patches`, `ghcOptions`, `configureFlags`,
 `enableDeadCodeElimination`, `enableLibraryProfiling`, `enableProfiling`,
 `profilingDetail`, `enableShared`, `enableStatic`,
 `enableSeparateDataOutput`, `enableLibraryForGhci`, `hardeningDisable`,
-`src`, the phase hooks `preUnpack`, `postUnpack`, `prePatch`,
+`contentAddressed`, `fine-grained.enable`, `src`, the phase hooks
+`preUnpack`, `postUnpack`, `prePatch`,
 `postPatch`, `preConfigure`, `postConfigure`, `preBuild`, `postBuild`,
 `preCheck`, `postCheck`, `preHaddock`, `postHaddock`, `preInstall`,
 `postInstall`, and the bundle optimizer settings `wasm-opt`,
@@ -397,22 +398,36 @@ or wasm target is selected, Node.js is added to `buildInputs`.
 Sandstone (`pins/sandstone`) makes one content-addressed derivation for each
 module of a package, through Nix dynamic derivations. The package's own
 build then restores those artifacts and only links, so a change to one
-module rebuilds one module. The option is common, and both drivers honor
-it:
+module rebuilds one module. Both drivers support it. `fine-grained.enable`
+picks the packages:
 
 ```nix
-fine-grained.enable = true;
+fine-grained.enable = "local";   # "off" (the default), "local" or "all"
 ```
 
-`fine-grained.packages` names the packages built this way. `null`, the
-default, takes every local package, and `[]` takes none. Like every common
-option, a field set under `nixpkgs.fine-grained` or
-`haskell-nix.fine-grained` overrides it for that driver only. Cross
+- `"local"` takes the project's local packages. On haskell.nix these
+  include the source-repository-packages.
+- `"all"` also takes every package they depend on.
+
+A package can decide for itself:
+
+```nix
+packages.my-app.fine-grained.enable = false;   # leave one out
+packages.aeson.fine-grained.enable = true;     # add one
+```
+
+As with every common option, `nixpkgs.fine-grained` or
+`haskell-nix.fine-grained` changes a field for one driver only. Cross
 platforms are never built this way: a plan runs the Setup of the build
 platform, and its modules compile where the build runs.
 
-The feature is experimental, and off by default, because it needs Nix 2.36
-or later with experimental features that a stock configuration leaves off:
+Fine-grained packages are also built content-addressed. `content-addressed`
+takes the same three values, and follows `fine-grained.enable` unless you
+set it. A package decides for itself with `packages.<name>.contentAddressed`,
+which otherwise follows its own `fine-grained.enable`.
+
+The feature is experimental and opt-in, because it needs Nix 2.36 or later
+with experimental features that a stock configuration leaves off:
 
 - Evaluation reads `builtins.outputOf`, so the evaluator needs the
   `dynamic-derivations` experimental feature.

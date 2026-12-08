@@ -760,6 +760,30 @@ list of string
 
 
 
+## packages\.\<name>\.contentAddressed
+
+
+
+Whether to build the package content-addressed, which needs Nix’s ` ca-derivations `\. The default follows this package’s ` fine-grained.enable `, then the top-level ` content-addressed `\. ` null ` leaves the default in place\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [<nix-haskell>/modules/common](file://<nix-haskell>/modules/common)
+
+
+
 ## packages\.\<name>\.doCheck
 
 
@@ -909,6 +933,56 @@ null
 
 
 Whether to leave the produced binaries unstripped\. ` null ` leaves the default in place\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [<nix-haskell>/modules/common](file://<nix-haskell>/modules/common)
+
+
+
+## packages\.\<name>\.fine-grained
+
+
+
+Fine-grained builds for this package\.
+
+
+
+*Type:*
+submodule
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+*Declared by:*
+ - [<nix-haskell>/modules/common](file://<nix-haskell>/modules/common)
+
+
+
+## packages\.\<name>\.fine-grained\.enable
+
+
+
+Whether to build this package module by module\. ` null ` follows
+the top-level ` fine-grained.enable `\. Under ` platforms ` it has no
+effect, because cross platforms are never built this way\.
 
 
 
@@ -3588,6 +3662,37 @@ null
 
 
 
+## content-addressed
+
+
+
+Which packages to build content-addressed, which needs Nix’s
+` ca-derivations `:
+
+ - ` "off" `: none
+ - ` "local" `: the project’s local packages
+ - ` "all" `: the local packages and every package they depend on
+
+` packages.<name>.contentAddressed ` decides for one package\.
+
+
+
+*Type:*
+one of “off”, “local”, “all”
+
+
+
+*Default:*
+
+```
+config.fine-grained.enable
+```
+
+*Declared by:*
+ - [<nix-haskell>/modules/common](file://<nix-haskell>/modules/common)
+
+
+
 ## cross-wrappers
 
 
@@ -3701,54 +3806,26 @@ submodule
 
 
 
-Whether to build the packages ` packages ` names module by
-module\. Off leaves the drivers’ own build paths in place\.
+Which packages to build module by module:
+
+ - ` "off" `: none, so the drivers keep their own build paths
+ - ` "local" `: the project’s local packages
+ - ` "all" `: the local packages and every package they depend on
+
+` packages.<name>.fine-grained.enable ` decides for one package\.
+Cross platforms are never built this way\.
 
 
 
 *Type:*
-boolean
+one of “off”, “local”, “all”
 
 
 
 *Default:*
 
 ```nix
-false
-```
-
-*Declared by:*
- - [<nix-haskell>/modules/common](file://<nix-haskell>/modules/common)
-
-
-
-## fine-grained\.packages
-
-
-
-The packages built module by module, by cabal package name\.
-` null ` takes every local package, and ` [] ` takes none\. Cross
-platforms are never built this way\.
-
-
-
-*Type:*
-null or (list of string)
-
-
-
-*Default:*
-every local package
-
-
-
-*Example:*
-
-```nix
-[
-  "frontend"
-  "common"
-]
+"off"
 ```
 
 *Declared by:*
@@ -7901,9 +7978,9 @@ function that evaluates to a(n) raw value
 
 
 Overlays over the Haskell package set (` self: super: { ... } `),
-applied after everything the driver generates, and before a
-fine-grained build wraps the result\. Use it for anything the
-common options do not cover\.
+applied after everything the driver generates, and before the
+fine-grained and content-addressing wraps\. Use it for anything
+the common options do not cover\.
 
 
 
@@ -7940,8 +8017,9 @@ result\. Assign it only to replace what the call does\.
 
 The overlays that extend the package set\. The call’s
 ` overlays ` field carries every generated overlay, with
-` overrides ` last and a fine-grained wrap after it\. Replace
-it to prepend, reorder, drop or wrap them\.
+` overrides ` last, then the fine-grained wrap and the
+content-addressing wrap\. Replace it to prepend, reorder, drop
+or wrap them\.
 
 
 
@@ -9416,8 +9494,6 @@ null
 
 ## platforms\.\<name>\.packages\.\<name>\.components\.exes\.\<name>\.closure-compiler\.level
 
-
-
 The ` --compilation_level ` closure-compiler runs at\.
 
 ` null ` states nothing and leaves the field to the layer beneath it, and last to the tool’s own settings at the top level\.
@@ -9520,6 +9596,8 @@ null
 
 ## platforms\.\<name>\.packages\.\<name>\.components\.exes\.\<name>\.wasm-opt\.level
 
+
+
 The ` -O ` level wasm-opt runs at\.
 
 ` null ` states nothing and leaves the field to the layer beneath it, and last to the tool’s own settings at the top level\.
@@ -9577,6 +9655,30 @@ list of string
 [
   "-v"
 ]
+```
+
+*Declared by:*
+ - [<nix-haskell>/modules/common](file://<nix-haskell>/modules/common)
+
+
+
+## platforms\.\<name>\.packages\.\<name>\.contentAddressed
+
+
+
+Whether to build the package content-addressed, which needs Nix’s ` ca-derivations `\. The default follows this package’s ` fine-grained.enable `, then the top-level ` content-addressed `\. ` null ` leaves the default in place\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
 ```
 
 *Declared by:*
@@ -9733,6 +9835,56 @@ null
 
 
 Whether to leave the produced binaries unstripped\. ` null ` leaves the default in place\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [<nix-haskell>/modules/common](file://<nix-haskell>/modules/common)
+
+
+
+## platforms\.\<name>\.packages\.\<name>\.fine-grained
+
+
+
+Fine-grained builds for this package\.
+
+
+
+*Type:*
+submodule
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+*Declared by:*
+ - [<nix-haskell>/modules/common](file://<nix-haskell>/modules/common)
+
+
+
+## platforms\.\<name>\.packages\.\<name>\.fine-grained\.enable
+
+
+
+Whether to build this package module by module\. ` null ` follows
+the top-level ` fine-grained.enable `\. Under ` platforms ` it has no
+effect, because cross platforms are never built this way\.
 
 
 

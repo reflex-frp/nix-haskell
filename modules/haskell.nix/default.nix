@@ -105,6 +105,7 @@ in {
         apply = p:
           let fineGrained = import ../../libs/haskell-nix/fine-grained/driver.nix { inherit lib; } {
                 fine-grained = cfg.fine-grained;
+                packages = cfg.packages;
                 project = p;
                 haskellLib = cfg.lib;
                 pkgs = cfg.nixpkgs;
@@ -113,7 +114,7 @@ in {
               # `appendModule` returns the project unflattened, so the
               # package attributes are put back beside it.
               wrapped =
-                if cfg.fine-grained.enable && fineGrained.names != []
+                if fineGrained.names != []
                 then let q = p.appendModule { modules = [ fineGrained.module ]; };
                      in q.hsPkgs // q
                 else p;
