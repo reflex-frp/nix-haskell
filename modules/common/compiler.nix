@@ -276,16 +276,16 @@ in {
 
       A platform without an entry uses the fields above it.
 
-      Describe such a compiler once. The modules under
-      `nix-haskell-compilers` are ready-made entries for compilers
-      distributed outside the drivers' package sets.
+      nix-haskell already has these settings for some compilers, under
+      `compilers`. For example, `compilers.ghc-wasm-meta.enable = true`
+      sets up the wasm GHC from ghc-wasm-meta.
     '';
     example = literalExpression ''
       {
         name = "ghc912";
 
         # a bindist for the wasm target, with the toolchain it was built
-        # with, as `nix-haskell-compilers/ghc-wasm-meta` supplies it
+        # with, as `compilers.ghc-wasm-meta` supplies it
         platforms.wasi32 = {
           package = wasm-ghc;
           version = "9.12.4.20260731";

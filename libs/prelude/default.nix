@@ -29,5 +29,5 @@
 
   submodule-type = import ./submodule-type.nix;
 
-  under = import ./under.nix;
+  subdirectories = import ./subdirectories.nix;
 }

@@ -1,13 +1,8 @@
-{ config, lib, nix-haskell-patches, ... }:
+{ config, lib, ... }:
 
 let styleCss = [ "static/style.css" ];
 
 in {
-  imports = [
-    (import "${nix-haskell-patches}/js/splitmix" { drivers = [ "haskell-nix" ]; })
-    (import "${nix-haskell-patches}/wasm/jsaddle-wasm" { drivers = [ "haskell-nix" ]; })
-  ];
-
   name = "reflex-todomvc";
   src = ./.;
 
@@ -19,6 +14,11 @@ in {
   };
 
   haskell-nix = {
+    patches = {
+      splitmix.enable = true;
+      jsaddle-wasm.enable = true;
+    };
+
     extraSrcFiles = {
       library.extraSrcFiles = styleCss;
       exes.reflex-todomvc.extraSrcFiles = styleCss;

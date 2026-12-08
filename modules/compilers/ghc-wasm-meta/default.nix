@@ -12,19 +12,16 @@
 #
 # Example:
 #
-#   { nix-haskell-compilers, ... }:
-#   {
-#     imports = [
-#       (import "${nix-haskell-compilers}/ghc-wasm-meta" {
-#         flavour = "9.12";
-#         version = "9.12.4.20260731";
-#       })
-#     ];
-#   }
-{ platform ? "wasi32", flavour, version ? null, drivers ? null }:
-
+#   compilers.ghc-wasm-meta = {
+#     enable = true;
+#     flavour = "9.12";
+#     version = "9.12.4.20260731";
+#   };
+#   => compiler.platforms.wasi32 of both drivers set to that bindist, with
+#      its wasi-sdk as the toolchain
 { config, lib, pkgs, ... }:
 
+with lib;
 with (import ../../../libs/common { inherit lib; });
 
 let src = config.inputs.ghc-wasm-meta;
@@ -52,49 +49,78 @@ let src = config.inputs.ghc-wasm-meta;
       fi
     '';
 
-    ghc = (pkgs.callPackage "${src}/${paths.ghc-wasm-meta.wasm32-wasi-ghc}" { inherit flavour; }).overrideAttrs (old: {
+    ghcFor = flavour: (pkgs.callPackage "${src}/${paths.ghc-wasm-meta.wasm32-wasi-ghc}" { inherit flavour; }).overrideAttrs (old: {
       postInstall = old.postInstall + fixInfo;
     });
 
     sdk = pkgs.callPackage "${src}/${paths.ghc-wasm-meta.wasi-sdk}" {};
 
-    compiler = {
-      platforms.${platform} = {
-        package = ghc;
-        inherit version;
-        targetPrefix = "wasm32-wasi-";
+    entry = { enable, flavour, version }: {
+      package = ghcFor flavour;
+      inherit version;
+      targetPrefix = "wasm32-wasi-";
 
-        # The wasm backend's Template Haskell interpreter loads shared
-        # objects.
-        enableShared = true;
+      # The wasm backend's Template Haskell interpreter loads shared
+      # objects.
+      enableShared = true;
 
-        # The bindist keeps its package database and settings directly
-        # under lib, not under the lib/<prefix>ghc-<version>/lib of a
-        # version-named install.
-        haskell-nix.libDir = "lib";
+      # The bindist keeps its package database and settings directly
+      # under lib, not under the lib/<prefix>ghc-<version>/lib of a
+      # version-named install.
+      haskell-nix.libDir = "lib";
 
-        # The bindist's `text` needs `system-cxx-std-lib`, the C++ runtime
-        # of the simdutf it uses.
-        haskell-nix.extraNonReinstallablePkgs = [ "system-cxx-std-lib" ];
+      # The bindist's `text` needs `system-cxx-std-lib`, the C++ runtime
+      # of the simdutf it uses.
+      haskell-nix.extraNonReinstallablePkgs = [ "system-cxx-std-lib" ];
 
-        # The wasm backend runs Template Haskell itself, so splices must
-        # not be proxied to the target, which has no sockets to proxy over.
-        nixpkgs.enableExternalInterpreter = false;
+      # The wasm backend runs Template Haskell itself, so splices must
+      # not be proxied to the target, which has no sockets to proxy over.
+      nixpkgs.enableExternalInterpreter = false;
 
-        toolchain = {
-          package = sdk;
-          # The names the sdk's own setup hook exports as CC, AR, LD and
-          # STRIP.
-          cc = "wasm32-wasi-clang";
-          ar = "llvm-ar";
-          ld = "wasm-ld";
-          strip = "llvm-strip";
-        };
+      toolchain = {
+        package = sdk;
+        # The names the sdk's own setup hook exports as CC, AR, LD and
+        # STRIP.
+        cc = "wasm32-wasi-clang";
+        ar = "llvm-ar";
+        ld = "wasm-ld";
+        strip = "llvm-strip";
       };
     };
 
 in {
 
-  config = under drivers { inherit compiler; };
+  options.compilers.ghc-wasm-meta = {
+
+    enable = mkEnableOption "ghc-wasm-meta's wasm GHC";
+
+    flavour = mkOption {
+      type = types.str;
+      example = "9.12";
+      description = "The GHC series to take from the pin.";
+    };
+
+    version = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      example = "9.12.4.20260731";
+      description = "The full version of a nightly bindist.";
+    };
+
+    platform = mkOption {
+      type = types.str;
+      internal = true;
+      readOnly = true;
+      default = "wasi32";
+    };
+
+    entry = mkOption {
+      type = types.functionTo types.raw;
+      internal = true;
+      readOnly = true;
+      default = entry;
+    };
+
+  };
 
 }

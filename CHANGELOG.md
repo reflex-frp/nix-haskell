@@ -11,11 +11,15 @@
   same overlays and config.
 - `libs/common`, one attribute set of the shared helpers:
   `with (import "${nix-haskell-libs}/common" {});`. It holds the prelude,
-  `message-prefix`, `patch-module`, `build-phases`,
-  `local-packages-selection`, `thunk`, `thunks`, and `paths`, the files that
-  nix-haskell imports from inside its inputs.
+  `message-prefix`, `build-phases`, `local-packages-selection`,
+  `driver-names`, `scoped-options`, `thunk`, `thunks`, and `paths`, the
+  files that nix-haskell imports from inside its inputs.
 - The checks `upstream-paths`, which fails when an input no longer has a
   file in `paths`, and `condition-spec`.
+- `patches` and `compilers`, opt-in fixes and compilers that a project
+  turns on everywhere, for one driver, or for one platform. The
+  `shipped-spec` check covers which driver and platform each setting
+  reaches.
 
 ### Changed
 
@@ -41,9 +45,14 @@
 
 ### Changed (breaking)
 
-- `message-prefix.nix`, `patch-module.nix` and `build-phases.nix` moved from
-  `libs/` into `libs/common/`. `shell-packages-selection.nix` is now
+- `message-prefix.nix` and `build-phases.nix` moved from `libs/` into
+  `libs/common/`. `shell-packages-selection.nix` is now
   `libs/common/local-packages-selection.nix`.
+- A project turns on a shipped patch or compiler with an option, not an
+  import. The `nix-haskell-patches` and `nix-haskell-compilers` arguments
+  are gone, and so are `patch-module` and `under`.
+  `(import "${nix-haskell-patches}/js/splitmix" { drivers = [ "haskell-nix" ]; })`
+  is now `haskell-nix.patches.splitmix.enable = true`.
 - `libs/nixpkgs/project-file.nix` no longer takes a `parser` argument.
 - The haskell.nix driver's wasm wrapper in the shell is
   `wasm32-unknown-wasip1`, not `wasm32-unknown-wasi`. haskell.nix's

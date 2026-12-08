@@ -27,6 +27,9 @@
 #   cross-target-row-spec       a user-supplied cross-target row is a full
 #                               target: options, registry, node opt-out,
 #                               and settings tolerance (pure eval)
+#   shipped-spec                which driver and platform a shipped patch or
+#                               compiler reaches, from the scope that enables
+#                               it (pure eval)
 #   every-option-<driver>       the every-option fixture instantiates through
 #                               the driver's whole translation (no compiling)
 #   hello-<driver>              the hello example builds
@@ -46,8 +49,6 @@ let eval = import ../eval.nix { inherit system pkgs inputs; };
     # Fixtures
     # ------------------------------------------------------------------------
 
-    drivers = [ "haskell-nix" "nixpkgs" ];
-
     fixture = eval ./fixtures/every-option.nix;
 
     hello = eval (import ../examples/hello/project.nix);
@@ -55,7 +56,7 @@ let eval = import ../eval.nix { inherit system pkgs inputs; };
     common = import ../libs/driver/option-names.nix {
       inherit (pkgs) lib;
       options = fixture.options;
-      excludes = drivers;
+      excludes = driver-names;
     };
 
     # ------------------------------------------------------------------------
@@ -71,7 +72,7 @@ let eval = import ../eval.nix { inherit system pkgs inputs; };
                  "the ${driver} driver does not translate: ${concatStringsSep ", " missing}"
             ++ optional (stale != [])
                  "the ${driver} driver translates options that do not exist: ${concatStringsSep ", " stale}";
-          failures = concatMap check drivers;
+          failures = concatMap check driver-names;
       in if failures == []
          then pkgs.runCommand "translation-totality" {} "echo ok > $out"
          else throw (concatStringsSep "\n" failures);
@@ -641,6 +642,175 @@ let eval = import ../eval.nix { inherit system pkgs inputs; };
          else throw (concatStringsSep "\n" failures);
 
     # ------------------------------------------------------------------------
+    # shipped-spec
+    # ------------------------------------------------------------------------
+
+    # Which driver and platform a shipped patch or compiler reaches, from the
+    # scope a project enables it in (pure eval).
+    shipped-spec =
+      let project = module: (eval [
+            {
+              name = "shipped-spec";
+              src = ../examples/hello;
+            }
+            module
+          ]).config;
+
+          splitmix = toString ../modules/patches/splitmix/splitmix-js.patch;
+
+          own = toString ./fixtures/every-option.patch;
+
+          both = sort lessThan [ own splitmix ];
+
+          patchesIn = packages: sort lessThan (map toString (packages.splitmix.patches or []));
+
+          general = c: driver: patchesIn c.${driver}.packages;
+
+          onPlatform = platform: c: driver: patchesIn (c.${driver}.platforms.${platform}.packages or {});
+
+          prefix = c: driver: c.${driver}.compiler.platforms.wasi32.targetPrefix or null;
+
+          wasm = {
+            enable = true;
+            flavour = "9.12";
+          };
+
+          cases = {
+            "patch off" = {
+              module = {};
+              read = general;
+              expected = {
+                haskell-nix = [];
+                nixpkgs = [];
+              };
+            };
+            "patch on, beside the project's own" = {
+              module = {
+                patches.splitmix.enable = true;
+                packages.splitmix.patches = [ ./fixtures/every-option.patch ];
+              };
+              read = general;
+              expected = {
+                haskell-nix = both;
+                nixpkgs = both;
+              };
+            };
+            "patch on, off for nixpkgs" = {
+              module = {
+                patches.splitmix.enable = true;
+                nixpkgs.patches.splitmix.enable = false;
+              };
+              read = general;
+              expected = {
+                haskell-nix = [ splitmix ];
+                nixpkgs = [];
+              };
+            };
+            "patch on for haskell-nix" = {
+              module = { haskell-nix.patches.splitmix.enable = true; };
+              read = general;
+              expected = {
+                haskell-nix = [ splitmix ];
+                nixpkgs = [];
+              };
+            };
+            "patch on for ghcjs" = {
+              module = { platforms.ghcjs.patches.splitmix.enable = true; };
+              read = onPlatform "ghcjs";
+              expected = {
+                haskell-nix = [ splitmix ];
+                nixpkgs = [ splitmix ];
+              };
+            };
+            "patch on for ghcjs, nothing driver-wide" = {
+              module = { platforms.ghcjs.patches.splitmix.enable = true; };
+              read = general;
+              expected = {
+                haskell-nix = [];
+                nixpkgs = [];
+              };
+            };
+            "patch on for ghcjs, beside the project's own" = {
+              module = {
+                platforms.ghcjs.patches.splitmix.enable = true;
+                platforms.ghcjs.packages.splitmix.patches = [ ./fixtures/every-option.patch ];
+              };
+              read = onPlatform "ghcjs";
+              expected = {
+                haskell-nix = both;
+                nixpkgs = both;
+              };
+            };
+            "patch on for nixpkgs on wasi32" = {
+              module = { nixpkgs.platforms.wasi32.patches.splitmix.enable = true; };
+              read = onPlatform "wasi32";
+              expected = {
+                haskell-nix = [];
+                nixpkgs = [ splitmix ];
+              };
+            };
+            "patch on everywhere and for ghcjs, applied once" = {
+              module = {
+                patches.splitmix.enable = true;
+                platforms.ghcjs.patches.splitmix.enable = true;
+              };
+              read = onPlatform "ghcjs";
+              expected = {
+                haskell-nix = [];
+                nixpkgs = [];
+              };
+            };
+            "compiler on" = {
+              module = { compilers.ghc-wasm-meta = wasm; };
+              read = prefix;
+              expected = {
+                haskell-nix = "wasm32-wasi-";
+                nixpkgs = "wasm32-wasi-";
+              };
+            };
+            "compiler on, off for nixpkgs" = {
+              module = {
+                compilers.ghc-wasm-meta = wasm;
+                nixpkgs.compilers.ghc-wasm-meta.enable = false;
+              };
+              read = prefix;
+              expected = {
+                haskell-nix = "wasm32-wasi-";
+                nixpkgs = null;
+              };
+            };
+            "compiler on for wasi32" = {
+              module = { platforms.wasi32.compilers.ghc-wasm-meta = wasm; };
+              read = prefix;
+              expected = {
+                haskell-nix = "wasm32-wasi-";
+                nixpkgs = "wasm32-wasi-";
+              };
+            };
+          };
+
+          check = case: { module, read, expected }:
+            let c = project module;
+            in concatMap
+                 (driver: optional (read c driver != expected.${driver})
+                    "${case}: ${driver} has ${builtins.toJSON (read c driver)}")
+                 driver-names;
+
+          overridesOf = module: length (project module).nixpkgs.options.overrides;
+
+          overrideFailures =
+            optional (overridesOf { patches.splitmix.enable = true; } != overridesOf {} + 1)
+              "an enabled patch does not add its nixpkgs override"
+            ++ optional (overridesOf { haskell-nix.patches.splitmix.enable = true; } != overridesOf {})
+              "a patch off for nixpkgs still adds its nixpkgs override";
+
+          failures = concatLists (mapAttrsToList check cases) ++ overrideFailures;
+
+      in if failures == []
+         then pkgs.runCommand "shipped-spec" {} "echo ok > $out"
+         else throw (concatStringsSep "\n" failures);
+
+    # ------------------------------------------------------------------------
     # every-option
     # ------------------------------------------------------------------------
 
@@ -656,7 +826,7 @@ in {
   # --------------------------------------------------------------------------
 
   inherit translation-totality upstream-paths condition-spec compiler-spec bundle-optimizer-spec bundle-optimizers;
-  inherit package-arguments-spec cross-target-row-spec fine-grained-spec;
+  inherit package-arguments-spec cross-target-row-spec fine-grained-spec shipped-spec;
 
   every-option-haskell-nix = every-option "haskell-nix";
   every-option-nixpkgs = every-option "nixpkgs";

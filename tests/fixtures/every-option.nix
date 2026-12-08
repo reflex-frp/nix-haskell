@@ -132,6 +132,8 @@
 
   inputs.every-option-fixture = ./dep-a;
 
+  patches.splitmix.enable = true;
+
   isGhcjs = false;
   isWasm = false;
 

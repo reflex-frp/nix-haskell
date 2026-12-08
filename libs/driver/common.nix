@@ -83,7 +83,7 @@ let # The mirror gets `topConfig` too. An option settled once for the whole
     #   settable common option, so top-level common options must not be gated
     #   on driver config.
     seeds =
-      let seed = mkOverride 1400;
+      let seed = import ./seed.nix { inherit lib; };
 
           settableOptions = filterAttrs (_: is-settable) commonModule.options;
 
@@ -94,38 +94,8 @@ let # The mirror gets `topConfig` too. An option settled once for the whole
               (name: _: topOptions.${name}.highestPrio < declarationDefaultPrio)
               settableOptions;
 
-          # A submodule's own settable options, which are what a definition of
-          # it can name.
-          subOptions = type:
-            filterAttrs (name: option: name != "_module" && is-settable option)
-              (type.getSubOptions []);
-
-          # The definitions that can carry a path below them. A derivation is an
-          # attrset too, and is a value rather than a path.
-          pathDefs = defs: filter (def: isAttrs def && ! isDerivation def) defs;
-
-          namedIn = defs: name: any (def: def ? ${name}) (pathDefs defs);
-
-          defsUnder = defs: name: catAttrs name (pathDefs defs);
-
-          seedOption = option: defs: value:
-            let kind = submodule-type option.type;
-            in  if kind.isSubmodule
-                  then seedFields (subOptions option.type) defs value
-                else if kind.isAttrsOfSubmodule
-                  then
-                    let keys = filter (namedIn defs) (attrNames value);
-                    in genAttrs keys
-                         (key: seedFields (subOptions kind.elemType) (defsUnder defs key) value.${key})
-                else seed value;
-
-          seedFields = fields: defs: value:
-            mapAttrs
-              (name: option: seedOption option (defsUnder defs name) value.${name})
-              (filterAttrs (name: _: namedIn defs name) fields);
-
       in mapAttrs
-           (name: option: seedOption option topOptions.${name}.definitions topConfig.${name})
+           (name: option: seed.option option topOptions.${name}.definitions topConfig.${name})
            definedOptions;
 
     # A default a driver states for itself, weaker than the seeds above, so it

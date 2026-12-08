@@ -2242,9 +2242,9 @@ The GHC to build with:
 
 A platform without an entry uses the fields above it\.
 
-Describe such a compiler once\. The modules under
-` nix-haskell-compilers ` are ready-made entries for compilers
-distributed outside the drivers’ package sets\.
+nix-haskell already has these settings for some compilers, under
+` compilers `\. For example, ` compilers.ghc-wasm-meta.enable = true `
+sets up the wasm GHC from ghc-wasm-meta\.
 
 
 
@@ -2268,7 +2268,7 @@ submodule
   name = "ghc912";
 
   # a bindist for the wasm target, with the toolchain it was built
-  # with, as `nix-haskell-compilers/ghc-wasm-meta` supplies it
+  # with, as `compilers.ghc-wasm-meta` supplies it
   platforms.wasi32 = {
     package = wasm-ghc;
     version = "9.12.4.20260731";
@@ -3497,6 +3497,94 @@ null or string
 
 *Declared by:*
  - [<nix-haskell>/modules/common](file://<nix-haskell>/modules/common)
+
+
+
+## compilers\.ghc-wasm-meta\.enable
+
+
+
+Whether to enable ghc-wasm-meta’s wasm GHC\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+
+
+*Example:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [<nix-haskell>/modules/compilers/ghc-wasm-meta](file://<nix-haskell>/modules/compilers/ghc-wasm-meta)
+
+
+
+## compilers\.ghc-wasm-meta\.flavour
+
+
+
+The GHC series to take from the pin\.
+
+
+
+*Type:*
+string
+
+
+
+*Example:*
+
+```nix
+"9.12"
+```
+
+*Declared by:*
+ - [<nix-haskell>/modules/compilers/ghc-wasm-meta](file://<nix-haskell>/modules/compilers/ghc-wasm-meta)
+
+
+
+## compilers\.ghc-wasm-meta\.version
+
+
+
+The full version of a nightly bindist\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+
+
+*Example:*
+
+```nix
+"9.12.4.20260731"
+```
+
+*Declared by:*
+ - [<nix-haskell>/modules/compilers/ghc-wasm-meta](file://<nix-haskell>/modules/compilers/ghc-wasm-meta)
 
 
 
@@ -4767,8 +4855,6 @@ submodule
 
 ## haskell-nix\.options\.flake\.packages
 
-
-
 The packages the flake outputs are made for: a function from the
 project’s package set to an attribute set of packages\.  By default,
 the project’s own packages\.
@@ -5036,6 +5122,8 @@ null
 
 
 ## haskell-nix\.options\.ghcOverride
+
+
 
 Used when we need to set ghc explicitly during bootstrapping
 
@@ -8127,8 +8215,6 @@ false
 
 ## nixpkgs\.pkgs
 
-
-
 The nixpkgs package set the driver builds with\.
 
 
@@ -8236,6 +8322,8 @@ import <nix-haskell>/libs/nixpkgs/driver.nix {
 
 
 ## optimizations\.O2
+
+
 
 Enable -O2: GHC applies every non-dangerous optimisation, at the
 cost of longer compile times\.
@@ -8486,6 +8574,70 @@ list of (overlay function)
 
 
 
+## patches\.jsaddle-wasm\.enable
+
+
+
+Whether to enable the jsaddle-wasm ` initialSyncDepth ` patch\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+
+
+*Example:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [<nix-haskell>/modules/patches/jsaddle-wasm](file://<nix-haskell>/modules/patches/jsaddle-wasm)
+
+
+
+## patches\.splitmix\.enable
+
+
+
+Whether to enable the splitmix patch for GHC’s javascript backend\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+
+
+*Example:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [<nix-haskell>/modules/patches/splitmix](file://<nix-haskell>/modules/patches/splitmix)
+
+
+
 ## platforms
 
 
@@ -8534,6 +8686,8 @@ attribute set of (submodule)
 ```
 
 *Declared by:*
+ - [<nix-haskell>/modules/patches](file://<nix-haskell>/modules/patches)
+ - [<nix-haskell>/modules/compilers](file://<nix-haskell>/modules/compilers)
  - [<nix-haskell>/modules/common](file://<nix-haskell>/modules/common)
 
 
@@ -9366,8 +9520,6 @@ null
 
 ## platforms\.\<name>\.packages\.\<name>\.components\.exes\.\<name>\.wasm-opt\.level
 
-
-
 The ` -O ` level wasm-opt runs at\.
 
 ` null ` states nothing and leaves the field to the layer beneath it, and last to the tool’s own settings at the top level\.
@@ -9577,6 +9729,8 @@ null
 
 
 ## platforms\.\<name>\.packages\.\<name>\.dontStrip
+
+
 
 Whether to leave the produced binaries unstripped\. ` null ` leaves the default in place\.
 
@@ -10666,6 +10820,158 @@ null
 
 *Declared by:*
  - [<nix-haskell>/modules/common](file://<nix-haskell>/modules/common)
+
+
+
+## platforms\.\<name>\.compilers\.ghc-wasm-meta\.enable
+
+
+
+Whether to enable ghc-wasm-meta’s wasm GHC\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+
+
+*Example:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [<nix-haskell>/modules/compilers](file://<nix-haskell>/modules/compilers)
+
+
+
+## platforms\.\<name>\.compilers\.ghc-wasm-meta\.flavour
+
+
+
+The GHC series to take from the pin\.
+
+
+
+*Type:*
+string
+
+
+
+*Example:*
+
+```nix
+"9.12"
+```
+
+*Declared by:*
+ - [<nix-haskell>/modules/compilers](file://<nix-haskell>/modules/compilers)
+
+
+
+## platforms\.\<name>\.compilers\.ghc-wasm-meta\.version
+
+
+
+The full version of a nightly bindist\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+
+
+*Example:*
+
+```nix
+"9.12.4.20260731"
+```
+
+*Declared by:*
+ - [<nix-haskell>/modules/compilers](file://<nix-haskell>/modules/compilers)
+
+
+
+## platforms\.\<name>\.patches\.jsaddle-wasm\.enable
+
+
+
+Whether to enable the jsaddle-wasm ` initialSyncDepth ` patch\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+
+
+*Example:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [<nix-haskell>/modules/patches](file://<nix-haskell>/modules/patches)
+
+
+
+## platforms\.\<name>\.patches\.splitmix\.enable
+
+
+
+Whether to enable the splitmix patch for GHC’s javascript backend\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+
+
+*Example:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [<nix-haskell>/modules/patches](file://<nix-haskell>/modules/patches)
 
 
 

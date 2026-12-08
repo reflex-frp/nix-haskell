@@ -15,15 +15,15 @@ let # The exact bindist version of each series. The drivers name package
       "9.12" = "9.12.4.20260731";
     };
 
-in { nix-haskell-compilers, nix-haskell-patches, ... }: {
+in {
 
-  imports = [
-    (import "${nix-haskell-compilers}/ghc-wasm-meta" {
-      flavour = series;
-      version = versions.${series} or null;
-    })
-    (import "${nix-haskell-patches}/wasm/jsaddle-wasm" {})
-  ];
+  compilers.ghc-wasm-meta = {
+    enable = true;
+    flavour = series;
+    version = versions.${series} or null;
+  };
+
+  patches.jsaddle-wasm.enable = true;
 
   # The `if !arch(wasm32)` stanza of `cabal.project`, restated for the
   # driver that cannot read it. reflex-dom's warp backend needs C libraries

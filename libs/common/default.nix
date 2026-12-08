@@ -14,10 +14,11 @@
 
 import ../prelude { inherit lib; } // {
   build-phases = import ./build-phases.nix { inherit lib; };
+  driver-names = import ../driver/names.nix;
   local-packages-selection = import ./local-packages-selection.nix;
   message-prefix = import ./message-prefix.nix;
-  patch-module = import ./patch-module.nix;
   paths = import ./upstream-paths.nix;
+  scoped-options = import ./scoped-options.nix { inherit lib; };
   thunk = import ../thunk.nix;
   thunks = import ../thunks.nix;
 }

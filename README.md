@@ -172,20 +172,20 @@ compiler.platforms.wasi32 = {
 platform without one uses the compiler above the table. The fields an entry
 leaves unset are resolved from its own `package`, not inherited.
 
-Describe such a compiler once. The modules under `nix-haskell-compilers`
-are ready-made entries, imported like the patch modules:
+nix-haskell already has the settings for some compilers, under
+`compilers`. Each one is opt-in. This turns on the wasm GHC from
+ghc-wasm-meta:
 
 ```nix
-{ nix-haskell-compilers, ... }:
-{
-  imports = [
-    (import "${nix-haskell-compilers}/ghc-wasm-meta" {
-      flavour = "9.12";
-      version = "9.12.4.20260731";
-    })
-  ];
-}
+compilers.ghc-wasm-meta = {
+  enable = true;
+  flavour = "9.12";
+  version = "9.12.4.20260731";
+};
 ```
+
+Like a patch, a compiler can be turned on for one driver or one platform
+only. See [Patches](#patches).
 
 #### Per-package customization
 
@@ -230,6 +230,24 @@ configuration. They take effect where the package's expression is
 generated, not on a package already built. The haskell.nix driver follows
 such conditionals itself, and applies an entry given here in the project
 whose target is that platform.
+
+#### Patches
+
+nix-haskell has some fixes for packages ready under `patches`. Each one is
+opt-in. You can turn a patch on everywhere, or for one driver or one
+platform only:
+
+```nix
+patches.jsaddle-wasm.enable = true;                       # every driver and platform
+nixpkgs.patches.jsaddle-wasm.enable = false;              # but not the nixpkgs driver
+haskell-nix.patches.splitmix.enable = true;               # one driver
+platforms.ghcjs.patches.splitmix.enable = true;           # one platform
+nixpkgs.platforms.wasi32.patches.splitmix.enable = true;  # one driver on one platform
+```
+
+A setting for one driver falls back to the same setting without the
+driver. A patch that is on for a whole driver stays on for all of its
+platforms.
 
 #### Bundle optimizers
 
@@ -802,13 +820,9 @@ was introduced:
 ### Full example
 
 ```nix
-{ config, nix-haskell-libs, nix-haskell-patches, ... }:
+{ config, nix-haskell-libs, ... }:
 
 {
-  imports = [
-    (import "${nix-haskell-patches}/js/splitmix" { drivers = [ "haskell-nix" ]; })
-  ];
-
   name = "reflex-todomvc";
   src = ./.;
 
@@ -831,6 +845,8 @@ was introduced:
       (_: _: { chrome-test-utils = null; })
     ];
   };
+
+  haskell-nix.patches.splitmix.enable = true;
 
   haskell-nix.extraSrcFiles = {
     library.extraSrcFiles = [ "static/style.css" ];

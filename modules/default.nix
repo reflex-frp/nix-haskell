@@ -11,6 +11,9 @@
 
     ./cross
 
+    ./compilers
+    ./patches
+
     ./inputs.nix
     ./optimizations.nix
     ./overlays.nix

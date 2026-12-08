@@ -24,9 +24,9 @@ let inputsWithPkgs = inputs // { inherit pkgs; };
     };
 
     # One store copy of the repository, filtered to libs/ and modules/.
-    # The subpath arguments below share it, so a module imported through
-    # them can reach libs/ with a relative import. A directory passed as
-    # a bare path would be copied alone, and such an import would break.
+    # `nix-haskell-libs` points into it, so a file imported through it can
+    # reach libs/ and modules/ with a relative import. A directory passed
+    # as a bare path would be copied alone, and such an import would break.
     filterRoots = [ (toString ./libs) (toString ./modules) ];
 
     keep = path: _type:
@@ -41,8 +41,6 @@ let inputsWithPkgs = inputs // { inherit pkgs; };
       # A bare path: modules/inputs.nix imports ../inputs.nix, and the
       # filtered copy does not carry it.
       nix-haskell-modules = ./modules;
-      nix-haskell-patches = "${src}/modules/patches";
-      nix-haskell-compilers = "${src}/modules/compilers";
     };
 
     evalWith = definitions: pkgs.lib.evalModules {

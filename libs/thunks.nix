@@ -8,17 +8,8 @@
 #   => { haskell-nix = <source>; nixpkgs = <source>; }
 dir:
 
-let entries = builtins.readDir dir;
+let thunkSource = import ./thunk.nix;
 
-    thunkSource = import ./thunk.nix;
+    subdirectories = import ./prelude/subdirectories.nix;
 
-    directories = builtins.filter
-      (name: entries.${name} == "directory")
-      (builtins.attrNames entries);
-
-    entryFor = name: {
-      inherit name;
-      value = thunkSource (dir + "/${name}");
-    };
-
-in builtins.listToAttrs (map entryFor directories)
+in builtins.mapAttrs (_: thunkSource) (subdirectories dir)

@@ -1597,9 +1597,10 @@ toolchain
 .PP
 A platform without an entry uses the fields above it.
 .PP
-Describe such a compiler once.
-The modules under \f[CR]nix\-haskell\-compilers\f[R] are ready\-made
-entries for compilers distributed outside the drivers\(cq package sets.
+nix\-haskell already has these settings for some compilers, under
+\f[CR]compilers\f[R].
+For example, \f[CR]compilers.ghc\-wasm\-meta.enable = true\f[R] sets up
+the wasm GHC from ghc\-wasm\-meta.
 .PP
 \f[I]Type:\f[R] submodule
 .PP
@@ -1616,7 +1617,7 @@ entries for compilers distributed outside the drivers\(cq package sets.
   name = \(dqghc912\(dq;
 
   \f[I]# a bindist for the wasm target, with the toolchain it was built\f[R]
-  \f[I]# with, as \(ganix\-haskell\-compilers/ghc\-wasm\-meta\(ga supplies it\f[R]
+  \f[I]# with, as \(gacompilers.ghc\-wasm\-meta\(ga supplies it\f[R]
   platforms.wasi32 = {
     package = wasm\-ghc;
     version = \(dq9.12.4.20260731\(dq;
@@ -2491,6 +2492,63 @@ A nightly\(cqs name carries only its series.
 \f[I]Declared by:\f[R] \- \c
 .UR file://%3Cnix-haskell%3E/modules/common
 /modules/common
+.UE \c
+.SS compilers.ghc\-wasm\-meta.enable
+Whether to enable ghc\-wasm\-meta\(cqs wasm GHC.
+.PP
+\f[I]Type:\f[R] boolean
+.PP
+\f[I]Default:\f[R]
+.IP
+.EX
+false
+.EE
+.PP
+\f[I]Example:\f[R]
+.IP
+.EX
+true
+.EE
+.PP
+\f[I]Declared by:\f[R] \- \c
+.UR file://%3Cnix-haskell%3E/modules/compilers/ghc-wasm-meta
+/modules/compilers/ghc\-wasm\-meta
+.UE \c
+.SS compilers.ghc\-wasm\-meta.flavour
+The GHC series to take from the pin.
+.PP
+\f[I]Type:\f[R] string
+.PP
+\f[I]Example:\f[R]
+.IP
+.EX
+\(dq9.12\(dq
+.EE
+.PP
+\f[I]Declared by:\f[R] \- \c
+.UR file://%3Cnix-haskell%3E/modules/compilers/ghc-wasm-meta
+/modules/compilers/ghc\-wasm\-meta
+.UE \c
+.SS compilers.ghc\-wasm\-meta.version
+The full version of a nightly bindist.
+.PP
+\f[I]Type:\f[R] null or string
+.PP
+\f[I]Default:\f[R]
+.IP
+.EX
+null
+.EE
+.PP
+\f[I]Example:\f[R]
+.IP
+.EX
+\(dq9.12.4.20260731\(dq
+.EE
+.PP
+\f[I]Declared by:\f[R] \- \c
+.UR file://%3Cnix-haskell%3E/modules/compilers/ghc-wasm-meta
+/modules/compilers/ghc\-wasm\-meta
 .UE \c
 .SS cross\-wrappers
 \f[B]A function, not a setting.\f[R] A project calls it and uses the
@@ -6110,6 +6168,48 @@ definition that won before it.
 .UR file://%3Cnix-haskell%3E/modules/overlays.nix
 /modules/overlays.nix
 .UE \c
+.SS patches.jsaddle\-wasm.enable
+Whether to enable the jsaddle\-wasm \f[CR]initialSyncDepth\f[R] patch.
+.PP
+\f[I]Type:\f[R] boolean
+.PP
+\f[I]Default:\f[R]
+.IP
+.EX
+false
+.EE
+.PP
+\f[I]Example:\f[R]
+.IP
+.EX
+true
+.EE
+.PP
+\f[I]Declared by:\f[R] \- \c
+.UR file://%3Cnix-haskell%3E/modules/patches/jsaddle-wasm
+/modules/patches/jsaddle\-wasm
+.UE \c
+.SS patches.splitmix.enable
+Whether to enable the splitmix patch for GHC\(cqs javascript backend.
+.PP
+\f[I]Type:\f[R] boolean
+.PP
+\f[I]Default:\f[R]
+.IP
+.EX
+false
+.EE
+.PP
+\f[I]Example:\f[R]
+.IP
+.EX
+true
+.EE
+.PP
+\f[I]Declared by:\f[R] \- \c
+.UR file://%3Cnix-haskell%3E/modules/patches/splitmix
+/modules/patches/splitmix
+.UE \c
 .SS platforms
 Per\-platform customization, keyed by \f[CR]pkgs.pkgsCross\f[R] platform
 name (the keys of \f[CR]shell.crossPlatforms\f[R] and
@@ -6151,6 +6251,14 @@ of it.
 .EE
 .PP
 \f[I]Declared by:\f[R] \- \c
+.UR file://%3Cnix-haskell%3E/modules/patches
+/modules/patches
+.UE \c
+\ \- \c
+.UR file://%3Cnix-haskell%3E/modules/compilers
+/modules/compilers
+.UE \c
+\ \- \c
 .UR file://%3Cnix-haskell%3E/modules/common
 /modules/common
 .UE \c
@@ -7654,6 +7762,105 @@ null
 \f[I]Declared by:\f[R] \- \c
 .UR file://%3Cnix-haskell%3E/modules/common
 /modules/common
+.UE \c
+.SS platforms.<name>.compilers.ghc\-wasm\-meta.enable
+Whether to enable ghc\-wasm\-meta\(cqs wasm GHC.
+.PP
+\f[I]Type:\f[R] boolean
+.PP
+\f[I]Default:\f[R]
+.IP
+.EX
+false
+.EE
+.PP
+\f[I]Example:\f[R]
+.IP
+.EX
+true
+.EE
+.PP
+\f[I]Declared by:\f[R] \- \c
+.UR file://%3Cnix-haskell%3E/modules/compilers
+/modules/compilers
+.UE \c
+.SS platforms.<name>.compilers.ghc\-wasm\-meta.flavour
+The GHC series to take from the pin.
+.PP
+\f[I]Type:\f[R] string
+.PP
+\f[I]Example:\f[R]
+.IP
+.EX
+\(dq9.12\(dq
+.EE
+.PP
+\f[I]Declared by:\f[R] \- \c
+.UR file://%3Cnix-haskell%3E/modules/compilers
+/modules/compilers
+.UE \c
+.SS platforms.<name>.compilers.ghc\-wasm\-meta.version
+The full version of a nightly bindist.
+.PP
+\f[I]Type:\f[R] null or string
+.PP
+\f[I]Default:\f[R]
+.IP
+.EX
+null
+.EE
+.PP
+\f[I]Example:\f[R]
+.IP
+.EX
+\(dq9.12.4.20260731\(dq
+.EE
+.PP
+\f[I]Declared by:\f[R] \- \c
+.UR file://%3Cnix-haskell%3E/modules/compilers
+/modules/compilers
+.UE \c
+.SS platforms.<name>.patches.jsaddle\-wasm.enable
+Whether to enable the jsaddle\-wasm \f[CR]initialSyncDepth\f[R] patch.
+.PP
+\f[I]Type:\f[R] boolean
+.PP
+\f[I]Default:\f[R]
+.IP
+.EX
+false
+.EE
+.PP
+\f[I]Example:\f[R]
+.IP
+.EX
+true
+.EE
+.PP
+\f[I]Declared by:\f[R] \- \c
+.UR file://%3Cnix-haskell%3E/modules/patches
+/modules/patches
+.UE \c
+.SS platforms.<name>.patches.splitmix.enable
+Whether to enable the splitmix patch for GHC\(cqs javascript backend.
+.PP
+\f[I]Type:\f[R] boolean
+.PP
+\f[I]Default:\f[R]
+.IP
+.EX
+false
+.EE
+.PP
+\f[I]Example:\f[R]
+.IP
+.EX
+true
+.EE
+.PP
+\f[I]Declared by:\f[R] \- \c
+.UR file://%3Cnix-haskell%3E/modules/patches
+/modules/patches
 .UE \c
 .SS platforms.<name>.wasm\-opt.enable
 Whether \f[CR]wasm\-optimize\f[R] runs wasm\-opt and the strip that

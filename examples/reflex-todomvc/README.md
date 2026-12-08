@@ -55,9 +55,9 @@ nix-build -A nixpkgs-wasm-meta.projectCross.wasi32.packages.reflex-todomvc
 or through the flake: `nix build .#haskell-nix-wasm-meta` /
 `nix build .#nixpkgs-wasm-meta`.
 
-`default.nix` takes the compiler from `wasm-meta.nix`, which imports
-`nix-haskell-compilers/ghc-wasm-meta`. That module describes the bindist
-and the wasi-sdk it was configured with. Each driver handles a compiler
+`default.nix` adds `wasm-meta.nix`, which turns on
+`compilers.ghc-wasm-meta`. That gives the wasm target the bindist and the
+wasi-sdk it was built with. Each driver handles a compiler
 like that on its own. The project only assigns a flag: `project.nix` sets
 the flags of a `!arch(wasm32)` stanza for the nixpkgs driver, which cannot
 read the stanza. The warp backend those flags select brings in C libraries

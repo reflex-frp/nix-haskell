@@ -94,6 +94,9 @@ in {
       wasm-optimize.via = "applied by the project to a wasm binary the driver has already built";
       js-optimize.via = "applied by the project to a jsexe the driver has already built";
       wasm-jsffi.via = "applied by the project to a wasm binary the driver has already built, with the compiler `${namespace}.cross-compiler` names";
+
+      patches.via = "each enabled patch's config, applied in this driver's namespace";
+      compilers.via = "each enabled compiler's entry, seeded into this driver's `compiler.platforms`";
     };
 
 }
