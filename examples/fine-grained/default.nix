@@ -6,14 +6,6 @@
 #
 #   nix build -f examples/fine-grained library-nixpkgs
 #   nix build -f examples/fine-grained library-haskell-nix
-#
-# For any other daemon, `run` carries a Nix that does both and drives a
-# store of its own. Set `NIX_DYNAMIC_DRV_STORE` to put that store
-# somewhere else.
-#
-#   nix-build examples/fine-grained -A run
-#   ./result/bin/fine-grained-nix build -f examples/fine-grained library-nixpkgs
-#   ./result/bin/fine-grained-nix build -f examples/fine-grained library-haskell-nix
 { system ? builtins.currentSystem
 , inputs ? import ../../inputs.nix { inherit system; }
 }:
@@ -23,8 +15,6 @@ let nix-haskell = import ../../default.nix { inherit system inputs; };
     project = nix-haskell (import ./project.nix);
 
 in {
-
-  inherit (project.config.fine-grained) nix run;
 
   library-nixpkgs = project.nixpkgs.project.packages.fine-grained;
 

@@ -54,8 +54,15 @@
   `# FIXME` line, and a short default for `evalPackages`.
 - The ghc-wasm-meta module makes the bindist's `ghc --info` report the
   `ghc-internal` id of its own database, which cabal 3.18 checks.
+- Fine-grained plans come from `tools/fine-grained-plan`, which writes the
+  module derivations with sandstone's `Sandstone.CompileModules`, not from
+  sandstone's `cabal-dyn-drv`. `fine-grained.tool` builds it. A module that
+  turns on Template Haskell also gets the objects of the modules it imports
+  and the package's files, and every module gets the package's headers and
+  the files that CPP includes into it.
 - Pins: haskell.nix `8e273fa`, nixpkgs `ac588ef` (nixos-26.05),
-  ghc-wasm-meta `8079eb96`.
+  ghc-wasm-meta `8079eb96`, sandstone `790dbf7`
+  (`cabal-sandstone-backend-wip`).
 
 ### Changed (breaking)
 
@@ -71,6 +78,9 @@
   boolean. `true` is now `"local"`, and `"all"` also builds every
   dependency module by module. `fine-grained.packages` is gone. A package
   decides for itself with `packages.<name>.fine-grained.enable`.
+- `fine-grained.nix` and `fine-grained.run` are gone, because the pinned
+  sandstone no longer pins a Nix. Run fine-grained builds on a Nix 2.36
+  daemon with `ca-derivations` and `dynamic-derivations` on.
 - `libs/nixpkgs/project-file.nix` no longer takes a `parser` argument.
 - The haskell.nix driver's wasm wrapper in the shell is
   `wasm32-unknown-wasip1`, not `wasm32-unknown-wasi`. haskell.nix's
@@ -103,6 +113,17 @@
   order. Sandstone now sorts store paths as Nix does. A Nix 2.36 daemon
   with `ca-derivations` and `dynamic-derivations` on now runs the builds
   without `fine-grained.nix`.
+- Under `fine-grained.enable = "all"`, a plan of a Hackage package stopped
+  with "a fine-grained build needs a source directory", because such a
+  package's source is a tarball. A plan now configures the package's own
+  source, unpacked and patched, with its revised cabal file.
+- A plan failed for a library with no modules of its own, such as
+  happy-lib's, which only re-exports its sublibraries' modules. Its plan
+  is now empty.
+- Fine-grained builds failed at random with "builder failed due to
+  signal 9", most often under load. A module's script ended in `cp`, which
+  closes the build's log before it exits, and Nix kills a builder whose log
+  has ended. Sandstone now ends every script with a shell builtin.
 
 ## Release 1.0
 

@@ -49,7 +49,7 @@ let mkDriverDefault = import ../../libs/driver/priority.nix { inherit lib; };
 
     # The fine-grained options of the project, and the field it adds to
     # each package.
-    fineGrained = import ./fine-grained.nix { inherit lib config topConfig pkgs; };
+    fineGrained = import ./fine-grained.nix { inherit lib config topConfig; };
 
     packagesOptions = import ./packages.nix {
       inherit lib bundleOptimizerLayer bundleOptimizersOption;

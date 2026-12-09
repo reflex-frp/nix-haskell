@@ -72,9 +72,8 @@ let ghcCommand = "${ghc}/bin/${ghc.targetPrefix}ghc";
         $kept \
         $planConfigureFlags
 
-      # Without `sources`, sandstone uses the current directory as the
-      # configured tree.
-      exec ${tool}/bin/cabal-dyn-drv
+      # The tool reads the configured tree in the current directory.
+      exec ${tool}/bin/fine-grained-plan
     '';
 
 in builtins.derivation ({
@@ -97,7 +96,6 @@ in builtins.derivation ({
   # derived paths, not as built outputs.
   bash = "${builtins.unsafeDiscardOutputDependency pkgs.bash.drvPath}!out";
   coreutils = "${builtins.unsafeDiscardOutputDependency pkgs.coreutils.drvPath}!out";
-  lndir = "${builtins.unsafeDiscardOutputDependency pkgs.lndir.drvPath}!out";
 
   # Where the component's own build reads the tree that it restores.
   intermediatesSubdir = "share/haskell/${ghc.version}/${name}-${version}/dist";

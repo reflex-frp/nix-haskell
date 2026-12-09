@@ -5,16 +5,15 @@
 #
 # A stock Nix builds every attribute here. The fine-grained example's
 # libraries need one carrying dynamic derivations, so they appear only
-# there, and `fine-grained.run` builds them on any other machine. Every
-# fine-grained row, the reflex-todomvc example's included, needs
-# `--arg fine-grained true`. The reflex-todomvc rows that are only
+# there. Every fine-grained row, the reflex-todomvc example's included,
+# needs `--arg fine-grained true`. The reflex-todomvc rows that are only
 # content-addressed need a Nix with `ca-derivations`, and
 # `--arg content-addressed true`.
 #
 #   nix-build release.nix -A all
 #   nix-build release.nix -A checks
 #   nix-build release.nix -A reflex-todomvc.build.haskell-nix.ghc912.wasi32
-#   nix-build release.nix --arg fine-grained true -A fine-grained.run
+#   nix-build release.nix --arg fine-grained true -A fine-grained.library-haskell-nix
 #   nix-build release.nix --arg content-addressed true -A reflex-todomvc.content-addressed
 #
 # `all` is a directory of symlinks to every other attribute, so one build
@@ -54,14 +53,11 @@ let pkgs = (import ./default.nix { inherit system inputs; } {}).pkgs;
 
     } // lib.optionalAttrs fine-grained {
 
-      # The tool and the wrapper build anywhere. The libraries read
-      # `builtins.outputOf`, so they join them only where the Nix reading
-      # this carries dynamic derivations, and the wrapper builds them
-      # anywhere else.
+      # The libraries read `builtins.outputOf`, so they appear only where
+      # the Nix reading this carries dynamic derivations.
       fine-grained =
         let example = import ./examples/fine-grained { inherit system inputs; };
-        in { inherit (example) nix run; }
-           // lib.optionalAttrs (builtins ? outputOf) {
+        in lib.optionalAttrs (builtins ? outputOf) {
              inherit (example) library-nixpkgs library-haskell-nix;
            };
 

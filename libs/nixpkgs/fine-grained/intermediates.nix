@@ -62,9 +62,8 @@ let ghcCommand = "${ghc}/bin/${ghc.targetPrefix}ghc";
         --package-db="$packageConfDir" \
         $planConfigureFlags
 
-      # Without `sources`, sandstone uses the current directory as the
-      # configured tree.
-      exec ${tool}/bin/cabal-dyn-drv
+      # The tool reads the configured tree in the current directory.
+      exec ${tool}/bin/fine-grained-plan
     '';
 
 in builtins.derivation {
@@ -78,7 +77,9 @@ in builtins.derivation {
 
   builder = "${prepare}";
 
-  src = package.src;
+  # The package's own unpacked and patched source, with any revised cabal
+  # file. A Hackage package's `src` is its tarball.
+  src = pkgs.srcOnly package;
   inherit dependencies;
   planConfigureFlags = configure-flags;
 
@@ -88,7 +89,6 @@ in builtins.derivation {
   # derived paths, not as built outputs.
   bash = "${builtins.unsafeDiscardOutputDependency pkgs.bash.drvPath}!out";
   coreutils = "${builtins.unsafeDiscardOutputDependency pkgs.coreutils.drvPath}!out";
-  lndir = "${builtins.unsafeDiscardOutputDependency pkgs.lndir.drvPath}!out";
 
   # Where the package's own build reads the tree that it restores.
   intermediatesSubdir = "share/haskell/${ghc.version}/${package.pname}-${package.version}/dist";

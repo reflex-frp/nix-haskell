@@ -104,10 +104,17 @@ let prefix = message-prefix { driver = "haskell.nix"; };
             prebuilt-depends = pkgSet.prebuilt-depends;
           };
 
-          # The component's own cleaned source, split into the root the
-          # plan copies and the directory it configures in.
+          # The directory the plan configures in, under the root of the
+          # component's own cleaned source.
           cleanSrc = haskellLib.rootAndSubDir
             (haskellLib.cleanCabalComponent package.package component "lib-${name}" built.src);
+
+          # The tree the component's own build configures: unpacked,
+          # patched, and with any revised cabal file. The copy keeps the
+          # whole root, because `prePatch` changes into the subdirectory.
+          prepared = (pkgs.srcOnly built.components.library).overrideAttrs {
+            installPhase = ''cp -pr -- "$NIX_BUILD_TOP/$sourceRoot" "$out"'';
+          };
 
           configure-flags = fine-grained.configure-flags {
             inherit name component ghc pkgs;
@@ -116,7 +123,7 @@ let prefix = message-prefix { driver = "haskell.nix"; };
       in fine-grained.intermediates {
            inherit name pkgs ghc configure-flags;
            version = package.package.identifier.version;
-           src = cleanSrc.root;
+           src = prepared;
            subdir = cleanSrc.subDir;
            setup = "${built.setup}/bin/${built.setup.exeName}";
            config-files = configFiles;

@@ -6,7 +6,7 @@
 # mirror. `nixpkgs.fine-grained.<field>` or `haskell-nix.fine-grained.<field>`
 # overrides a field for that driver only. The `sandstone` default reads
 # `topConfig.inputs`: a driver mirror's `config` carries no `inputs`.
-{ lib, config, topConfig, pkgs }:
+{ lib, config, topConfig }:
 
 with lib;
 with (import ../../libs/common { inherit lib; });
@@ -27,8 +27,8 @@ in {
       Experimental: builds the selected packages one module at a time, so
       that a change to one module rebuilds one module. Evaluation reads
       `builtins.outputOf`, and the builds need Nix 2.36 or later with
-      `ca-derivations` and `dynamic-derivations` on, or the Nix of `nix`
-      below.
+      `ca-derivations` and `dynamic-derivations` on and the
+      `builder-rpc-v0` system feature.
 
       The modules hold the ways of one `Setup build`, so a package that
       keeps `packages.<name>.enableLibraryProfiling` on compiles every
@@ -77,47 +77,23 @@ in {
             }
           '';
           description = ''
-            The sandstone checkout, read with the nixpkgs and the Nix
-            overlay that it pins itself. Those are not a driver's, and
-            these builds use only the tool that it carries.
+            The sandstone checkout, read with the nixpkgs that it pins
+            itself. That nixpkgs is not a driver's, and these builds use
+            only the tool that it carries.
           '';
         };
 
         tool = mkOption {
           type = types.package;
-          default = config.fine-grained.sandstone.haskellPackages.sandstone;
-          defaultText = fenced-code ''<sandstone>.haskellPackages.sandstone'';
-          description = ''
-            The package that carries `bin/cabal-dyn-drv`, which builds
-            every plan.
+          default = config.fine-grained.sandstone.haskellPackages.callCabal2nix
+            "fine-grained-plan" ../../tools/fine-grained-plan {};
+          defaultText = fenced-code ''
+            <sandstone>.haskellPackages.callCabal2nix
+              "fine-grained-plan" <nix-haskell>/tools/fine-grained-plan {}
           '';
-        };
-
-        nix = mkOption {
-          type = types.package;
-          default = config.fine-grained.sandstone.nix;
-          defaultText = fenced-code ''<sandstone>.nix'';
           description = ''
-            A Nix with dynamic derivations and the `builder-rpc-v0`
-            system feature, the one sandstone pins. Build it and run it
-            as the daemon, or drive a store of its own with it. A daemon
-            on Nix 2.36 or later with the features on needs neither.
-          '';
-        };
-
-        run = mkOption {
-          type = types.package;
-          default = import ../../libs/fine-grained/run.nix {
-            inherit pkgs;
-            nix = config.fine-grained.nix;
-          };
-          defaultText = fenced-code ''<nix-haskell>/libs/fine-grained/run.nix'';
-          description = ''
-            `bin/fine-grained-nix`: the Nix of `nix` above, driving a
-            store of its own with the features on, for a machine whose
-            daemon carries none of them. The machine's store fills that
-            one by copy. `NIX_DYNAMIC_DRV_STORE` names the store, and
-            unset it is `.nix/store` under the nearest project root.
+            The package that carries `bin/fine-grained-plan`, which
+            writes every plan's module derivations.
           '';
         };
 

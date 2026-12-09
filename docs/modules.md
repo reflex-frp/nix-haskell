@@ -3777,8 +3777,8 @@ list of strings concatenated with “\\n”
 Experimental: builds the selected packages one module at a time, so
 that a change to one module rebuilds one module\. Evaluation reads
 ` builtins.outputOf `, and the builds need Nix 2\.36 or later with
-` ca-derivations ` and ` dynamic-derivations ` on, or the Nix of ` nix `
-below\.
+` ca-derivations ` and ` dynamic-derivations ` on and the
+` builder-rpc-v0 ` system feature\.
 
 The modules hold the ways of one ` Setup build `, so a package that
 keeps ` packages.<name>.enableLibraryProfiling ` on compiles every
@@ -3951,68 +3951,13 @@ args: import "${nix-haskell-libs}/nixpkgs/fine-grained/intermediates.nix" { inhe
 
 
 
-## fine-grained\.nix
-
-
-
-A Nix with dynamic derivations and the ` builder-rpc-v0 `
-system feature, the one sandstone pins\. Build it and run it
-as the daemon, or drive a store of its own with it\. A daemon
-on Nix 2\.36 or later with the features on needs neither\.
-
-
-
-*Type:*
-package
-
-
-
-*Default:*
-
-```
-<sandstone>.nix
-```
-
-*Declared by:*
- - [<nix-haskell>/modules/common](file://<nix-haskell>/modules/common)
-
-
-
-## fine-grained\.run
-
-
-
-` bin/fine-grained-nix `: the Nix of ` nix ` above, driving a
-store of its own with the features on, for a machine whose
-daemon carries none of them\. The machine’s store fills that
-one by copy\. ` NIX_DYNAMIC_DRV_STORE ` names the store, and
-unset it is ` .nix/store ` under the nearest project root\.
-
-
-
-*Type:*
-package
-
-
-
-*Default:*
-
-```
-<nix-haskell>/libs/fine-grained/run.nix
-```
-
-*Declared by:*
- - [<nix-haskell>/modules/common](file://<nix-haskell>/modules/common)
-
-
-
 ## fine-grained\.sandstone
 
 
 
-The sandstone checkout, read with the nixpkgs and the Nix
-overlay that it pins itself\. Those are not a driver’s, and
-these builds use only the tool that it carries\.
+The sandstone checkout, read with the nixpkgs that it pins
+itself\. That nixpkgs is not a driver’s, and these builds use
+only the tool that it carries\.
 
 
 
@@ -4042,8 +3987,8 @@ import config.inputs.sandstone {
 
 
 
-The package that carries ` bin/cabal-dyn-drv `, which builds
-every plan\.
+The package that carries ` bin/fine-grained-plan `, which
+writes every plan’s module derivations\.
 
 
 
@@ -4055,7 +4000,8 @@ package
 *Default:*
 
 ```
-<sandstone>.haskellPackages.sandstone
+<sandstone>.haskellPackages.callCabal2nix
+  "fine-grained-plan" <nix-haskell>/tools/fine-grained-plan {}
 ```
 
 *Declared by:*
@@ -4932,6 +4878,8 @@ submodule
 
 ## haskell-nix\.options\.flake\.packages
 
+
+
 The packages the flake outputs are made for: a function from the
 project’s package set to an attribute set of packages\.  By default,
 the project’s own packages\.
@@ -5175,8 +5123,6 @@ attribute set of unspecified value
 
 
 ## haskell-nix\.options\.ghc
-
-
 
 Deprecated in favour of ` compiler-nix-name `
 
@@ -8293,6 +8239,8 @@ false
 
 ## nixpkgs\.pkgs
 
+
+
 The nixpkgs package set the driver builds with\.
 
 
@@ -8364,8 +8312,6 @@ none, and the driver falls back to ` pkgs.pkgsCross.<platform> `\.
 
 
 ## nixpkgs\.project
-
-
 
 The built project: ` packages ` (the project’s own packages),
 ` haskellPackages ` (the full extended set), ` shell `, ` projectCross `
@@ -9494,6 +9440,8 @@ null
 
 ## platforms\.\<name>\.packages\.\<name>\.components\.exes\.\<name>\.closure-compiler\.level
 
+
+
 The ` --compilation_level ` closure-compiler runs at\.
 
 ` null ` states nothing and leaves the field to the layer beneath it, and last to the tool’s own settings at the top level\.
@@ -9553,8 +9501,6 @@ null
 
 
 ## platforms\.\<name>\.packages\.\<name>\.components\.exes\.\<name>\.wasm-opt\.extraFlags
-
-
 
 Flags appended after ` -all -O<level> `, so one of these overrides what
 the level sets\. Write one flag per element, with its value in the same

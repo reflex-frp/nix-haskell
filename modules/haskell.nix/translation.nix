@@ -234,10 +234,8 @@ in {
       ghcOptions.via = "a project-wide `ghcOptions` module";
 
       "fine-grained.enable".via = "the project is re-evaluated in the `project` apply, with a module restoring each selected library from its plan; the plans read the project evaluated without it";
-      "fine-grained.sandstone".via = "the checkout `tool` and `nix` default to";
-      "fine-grained.tool".via = "`cabal-dyn-drv`, which every plan hands over to";
-      "fine-grained.nix".via = "consumed by no build; the Nix a user runs these builds with";
-      "fine-grained.run".via = "consumed by no build; `fine-grained.nix` wrapped with a store of its own, for a user whose daemon lacks the features";
+      "fine-grained.sandstone".via = "the checkout `tool` defaults to";
+      "fine-grained.tool".via = "`fine-grained-plan`, which every plan hands over to";
       "fine-grained.ghc-shim".via = "applied to the project's ghc; the compiler a plan's configure records";
       "fine-grained.configure-flags".via = "each plan's configure flags, computed from the library component's own config";
       "fine-grained.intermediates".via = "each plan derivation, whose output the library's `preBuild` restores";

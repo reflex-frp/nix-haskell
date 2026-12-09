@@ -1,0 +1,33 @@
+cabal-version: 3.0
+name:          fine-grained-plan
+version:       0.1.0.0
+synopsis:      Writes one derivation per module of a configured package
+license:       BSD-3-Clause
+build-type:    Simple
+
+common common
+  default-language:   GHC2021
+  default-extensions:
+    DuplicateRecordFields
+    LambdaCase
+    OverloadedRecordDot
+    OverloadedStrings
+  ghc-options:        -Wall
+
+executable fine-grained-plan
+  import:             common
+  main-is:            Main.hs
+  hs-source-dirs:     app
+  build-depends:
+    , base
+    , bytestring
+    , Cabal
+    , containers
+    , directory
+    , filepath
+    , hnix-store-core
+    , process
+    , sandstone
+    , text
+    , validation
+    , vector

@@ -51,10 +51,8 @@ in {
       "fine-grained.enable".via = "selected native packages get a sandstone plan each, in the last overlay of the set, and their builds resume from it";
       "packages.*.fine-grained".via = "decides over the scope whether that overlay covers the package, and whether the content-addressing overlay does when the package states no `contentAddressed`";
       content-addressed.via = "the last overlay of the set builds the covered packages content-addressed; \"local\" is every discovered non-external package, \"all\" adds their Haskell dependency closure";
-      "fine-grained.sandstone".via = "the checkout `tool` and `nix` default to";
-      "fine-grained.tool".via = "`cabal-dyn-drv`, which every plan hands over to";
-      "fine-grained.nix".via = "consumed by no build; the Nix a user runs these builds with";
-      "fine-grained.run".via = "consumed by no build; `fine-grained.nix` wrapped with a store of its own, for a user whose daemon lacks the features";
+      "fine-grained.sandstone".via = "the checkout `tool` defaults to";
+      "fine-grained.tool".via = "`fine-grained-plan`, which every plan hands over to";
       "fine-grained.ghc-shim".via = "applied to this driver's ghc; the compiler a plan's configure records";
       "fine-grained.configure-flags".via = "each plan's configure flags, computed from the package's `packages.<name>` fields";
       "fine-grained.intermediates".via = "each plan derivation, whose output feeds mkDerivation `previousIntermediates`";

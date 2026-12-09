@@ -444,23 +444,6 @@ A daemon on such a Nix runs the builds once its `nix.conf` holds this line:
 extra-experimental-features = ca-derivations dynamic-derivations
 ```
 
-For any other daemon, `fine-grained.nix` is a Nix that carries the
-features, the one sandstone pins. `fine-grained.run` wraps it as
-`bin/fine-grained-nix`, and the example exposes both:
-
-```console
-$ nix-build examples/fine-grained -A run
-$ ./result/bin/fine-grained-nix build -f examples/fine-grained library-nixpkgs
-$ ./result/bin/fine-grained-nix build -f examples/fine-grained library-haskell-nix
-```
-
-The wrapper drives a store of its own, which is what lets it work while the
-daemon carries none of the features. `NIX_DYNAMIC_DRV_STORE` names that
-store. Unset, it is `.nix/store` under the project root, the first
-directory upward from the working directory that holds `.nix`,
-`cabal.project`, or `.git`. The machine's own store fills it, so a path
-built here is copied rather than downloaded.
-
 A plan has to configure the package the way the package's own build
 configures it. Otherwise ghc turns the modules down and compiles them
 again, which costs time and never correctness. Each driver's
