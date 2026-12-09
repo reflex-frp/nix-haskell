@@ -137,10 +137,10 @@ in {
           description = ''
             Builds one package's plan, the derivation whose output is the
             derivation that assembles that package's modules. One step
-            per driver. The nixpkgs call carries `name`, `package`,
-            `dependencies`, `ghc`, `shim`, `tool`, `configure-flags` and
-            `pkgs`. The haskell.nix call carries `name`, `version`,
-            `src`, `subdir`, `setup`, `config-files`, `build-flags`,
+            per driver. The nixpkgs call carries `name`, `package`, `ghc`,
+            `shim`, `tool`, `configure-flags` and `pkgs`. The haskell.nix
+            call carries `name`, `version`, `src`, `subdir`, `setup`,
+            `config-files`, `build-flags`,
             `ghc`, `shim`, `tool`, `configure-flags`, `build-environment`
             and `pkgs`.
           '';

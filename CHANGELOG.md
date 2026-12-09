@@ -16,6 +16,11 @@
   files that nix-haskell imports from inside its inputs.
 - The checks `upstream-paths`, which fails when an input no longer has a
   file in `paths`, and `condition-spec`.
+- The checks `fine-grained-closure` and `fine-grained-no-recompile-<driver>`:
+  under `fine-grained.enable = "all"`, the fine-grained example builds each
+  dependency once, and its library compiles no module of its own. Both
+  need `builtins.outputOf`. `fine-grained-plan` has a test suite that its
+  build runs.
 - `patches` and `compilers`, opt-in fixes and compilers that a project
   turns on everywhere, for one driver, or for one platform. The
   `shipped-spec` check covers which driver and platform each setting
@@ -144,6 +149,11 @@
 - Under `fine-grained.enable = "all"`, the haskell.nix driver built every
   dependency twice: once for the project, and once plain for the plans.
   Plans now read each package's database from the final project.
+- The nixpkgs driver's plans configured without what the package's
+  `setupCompilerEnvironmentPhase` sets up, such as hscolour on `PATH` and
+  its inputs' extra include and library directories. Modules that use CPP
+  then saw another `cabal_macros.h` and compiled again. A plan now runs
+  that phase and configures with its database and directories.
 
 ## Release 1.0
 

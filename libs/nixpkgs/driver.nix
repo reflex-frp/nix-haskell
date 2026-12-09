@@ -310,7 +310,6 @@ let compose = pkgs.haskell.lib.compose;
                 intermediates = fineGrained.intermediates {
                   inherit name package pkgs;
                   ghc = haskellPackages.ghc;
-                  dependencies = haskellDependencyClosure package;
                   shim = fineGrainedShim;
                   tool = fineGrained.tool;
                   configure-flags = flags;

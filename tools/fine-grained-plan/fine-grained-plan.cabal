@@ -14,6 +14,18 @@ common common
     OverloadedStrings
   ghc-options:        -Wall
 
+library
+  import:             common
+  exposed-modules:    FineGrainedPlan
+  hs-source-dirs:     src
+  build-depends:
+    , base
+    , containers
+    , filepath
+    , hnix-store-core
+    , sandstone
+    , text
+
 executable fine-grained-plan
   import:             common
   main-is:            Main.hs
@@ -25,9 +37,22 @@ executable fine-grained-plan
     , containers
     , directory
     , filepath
+    , fine-grained-plan
     , hnix-store-core
     , process
     , sandstone
     , text
     , validation
     , vector
+
+test-suite spec
+  import:             common
+  type:               exitcode-stdio-1.0
+  main-is:            Spec.hs
+  hs-source-dirs:     test
+  build-depends:
+    , base
+    , containers
+    , fine-grained-plan
+    , sandstone
+    , text

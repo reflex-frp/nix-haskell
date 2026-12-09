@@ -10,7 +10,6 @@
 #   import ./intermediates.nix { inherit lib; } {
 #     name = "frontend";
 #     package = hp.frontend;
-#     dependencies = [ hp.reflex ];
 #     ghc = hp.ghc;
 #     shim = <ghc shim>;
 #     tool = <sandstone>;
@@ -20,15 +19,16 @@
 #   => <derivation frontend-0.1-intermediates.drv>
 { lib }:
 
-{ name, package, dependencies, ghc, shim, tool, configure-flags, pkgs }:
+{ name, package, ghc, shim, tool, configure-flags, pkgs }:
 
 let ghcCommand = "${ghc}/bin/${ghc.targetPrefix}ghc";
 
     buildEnvironment = import ../../fine-grained/build-environment.nix { inherit lib; } package;
 
-    # Keep the database outside the store. Cabal writes its path into the ghc
-    # arguments, and sandstone then moves it into the store and scans it for
-    # references. This gives each module derivation its dependencies.
+    # The package's own `setupCompilerEnvironmentPhase` sets up what its
+    # configure sees: tools on `PATH`, the database in `$packageConfDir`,
+    # and its inputs' extra directories in `$configureFlags`. The database
+    # stays outside the store, and the tool moves it in with its references.
     prepare = pkgs.writeShellScript "fine-grained-plan-${name}" ''
       # stdenv's setup builds the package's environment from its inputs.
       # It needs an `out`, which a builder-rpc-v0 build doesn't get.
@@ -36,7 +36,7 @@ let ghcCommand = "${ghc}/bin/${ghc.targetPrefix}ghc";
       source "$stdenv/setup"
 
       set -eu
-      export PATH="$PATH:${pkgs.coreutils}/bin:${pkgs.findutils}/bin:${ghc}/bin"
+      export PATH="$PATH:${pkgs.coreutils}/bin:${ghc}/bin"
 
       if [ ! -d "$src" ]; then
         echo "a fine-grained build needs a source directory, and got: $src" >&2
@@ -45,14 +45,21 @@ let ghcCommand = "${ghc}/bin/${ghc.targetPrefix}ghc";
 
       cd "$NIX_BUILD_TOP"
 
-      packageConfDir="$NIX_BUILD_TOP/package.conf.d"
-      mkdir -p "$packageConfDir"
-      for dependency in $dependencies; do
-        for database in $(find "$dependency/lib" -maxdepth 3 -type d -name package.conf.d 2>/dev/null); do
-          cp -f "$database/"*.conf "$packageConfDir/"
-        done
+      configureFlags=""
+      # The phase's default flags name the package's outputs, which the
+      # plan lacks. The plan keeps only the extra directories from them.
+      set +u
+      eval "$setupCompilerEnvironmentPhase"
+      set -u
+
+      extraDirectories=""
+      for flag in $configureFlags; do
+        case "$flag" in
+          --extra-include-dirs=*|--extra-lib-dirs=*|--extra-framework-dirs=*)
+            extraDirectories="$extraDirectories $flag"
+            ;;
+        esac
       done
-      ${ghcCommand}-pkg --package-db="$packageConfDir" recache
 
       cp -r --no-preserve=mode "$src" work
       cd work
@@ -72,6 +79,7 @@ let ghcCommand = "${ghc}/bin/${ghc.targetPrefix}ghc";
         --with-ghc=${shim}/bin/ghc \
         --with-ghc-pkg=${ghcCommand}-pkg \
         --package-db="$packageConfDir" \
+        $extraDirectories \
         $planConfigureFlags
 
       # The tool reads the configured tree in the current directory.
@@ -92,7 +100,7 @@ in builtins.derivation (buildEnvironment // {
   # The package's own unpacked and patched source, with any revised cabal
   # file. A Hackage package's `src` is its tarball.
   src = pkgs.srcOnly package;
-  inherit dependencies;
+  setupCompilerEnvironmentPhase = package.drvAttrs.setupCompilerEnvironmentPhase;
   planConfigureFlags = configure-flags;
 
   ghc = ghc.outPath;

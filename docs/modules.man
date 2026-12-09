@@ -2798,8 +2798,8 @@ Builds one package\(cqs plan, the derivation whose output is the
 derivation that assembles that package\(cqs modules.
 One step per driver.
 The nixpkgs call carries \f[CR]name\f[R], \f[CR]package\f[R],
-\f[CR]dependencies\f[R], \f[CR]ghc\f[R], \f[CR]shim\f[R],
-\f[CR]tool\f[R], \f[CR]configure\-flags\f[R] and \f[CR]pkgs\f[R].
+\f[CR]ghc\f[R], \f[CR]shim\f[R], \f[CR]tool\f[R],
+\f[CR]configure\-flags\f[R] and \f[CR]pkgs\f[R].
 The haskell.nix call carries \f[CR]name\f[R], \f[CR]version\f[R],
 \f[CR]src\f[R], \f[CR]subdir\f[R], \f[CR]setup\f[R],
 \f[CR]config\-files\f[R], \f[CR]build\-flags\f[R], \f[CR]ghc\f[R],

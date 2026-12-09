@@ -38,6 +38,10 @@
 #   fine-grained-closure        under the `all` scope, the haskell.nix
 #                               fine-grained example builds its dependency
 #                               once (needs `builtins.outputOf`)
+#   fine-grained-no-recompile-<driver>
+#                               under the `all` scope, the fine-grained
+#                               example's library compiles no module itself
+#                               (needs `builtins.outputOf`)
 #   hello-<driver>              the hello example builds
 #
 # Runnable without the flake: nix-build tests -A translation-totality
@@ -58,6 +62,12 @@ let eval = import ../eval.nix { inherit system pkgs inputs; };
     fixture = eval ./fixtures/every-option.nix;
 
     hello = eval (import ../examples/hello/project.nix);
+
+    # The fine-grained example with every package built module by module.
+    fineGrainedAll = eval [
+      (import ../examples/fine-grained/project.nix)
+      { fine-grained.enable = mkForce "all"; }
+    ];
 
     common = import ../libs/driver/option-names.nix {
       inherit (pkgs) lib;
@@ -636,10 +646,7 @@ let eval = import ../eval.nix { inherit system pkgs inputs; };
     # plan. The walk follows only haskell.nix's own derivations. A plan sits
     # behind `builtins.outputOf`.
     fine-grained-closure =
-      let library = (eval [
-            (import ../examples/fine-grained/project.nix)
-            { fine-grained.enable = mkForce "all"; }
-          ]).config.haskell-nix.project.hsPkgs.fine-grained.components.library;
+      let library = fineGrainedAll.config.haskell-nix.project.hsPkgs.fine-grained.components.library;
 
           # A store path read with its own context, as pure evaluation needs.
           readStorePath = path:
@@ -667,6 +674,34 @@ let eval = import ../eval.nix { inherit system pkgs inputs; };
       in if builds == 1
          then pkgs.runCommand "fine-grained-closure" {} "echo ok > $out"
          else throw "fine-grained-closure: the library's closure builds safe ${toString builds} times, not once";
+
+    # ------------------------------------------------------------------------
+    # fine-grained-no-recompile
+    # ------------------------------------------------------------------------
+
+    # Under the `all` scope, the fine-grained example's library compiles no
+    # module in its own build. The restore stamps each restored file with
+    # the epoch, so an interface written after it is a module that ghc
+    # turned down. The example has a module with CPP, and nixpkgs builds
+    # its profiling way. A plan sits behind `builtins.outputOf`.
+    fine-grained-no-recompile = driver:
+      let project = fineGrainedAll.config.${driver}.project;
+
+          library = {
+            haskell-nix = project.hsPkgs.fine-grained.components.library;
+            nixpkgs = project.packages.fine-grained;
+          }.${driver};
+
+      in library.overrideAttrs {
+           postBuild = ''
+             recompiled=$(find dist/build -name '*hi' -newermt '1970-01-02')
+             if [ -n "$recompiled" ]; then
+               echo "the ${driver} build compiled these modules again:" >&2
+               echo "$recompiled" >&2
+               exit 1
+             fi
+           '';
+         };
 
     # ------------------------------------------------------------------------
     # cross-target-row-spec
@@ -968,5 +1003,7 @@ in {
 } // optionalAttrs (builtins ? outputOf) {
 
   inherit fine-grained-closure;
+  fine-grained-no-recompile-haskell-nix = fine-grained-no-recompile "haskell-nix";
+  fine-grained-no-recompile-nixpkgs = fine-grained-no-recompile "nixpkgs";
 
 }
