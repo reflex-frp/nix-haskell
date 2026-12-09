@@ -5,12 +5,15 @@
 # - `fine-grained`: the option values
 # - `packages`: the per-package fields, whose `fine-grained.enable`
 #   decides over the scope
-# - `project`: the project evaluated without the module this returns
+# - `project`: the project evaluated without the module this returns,
+#   which decides the selected packages
 # - `haskellLib`: haskell.nix's own lib
 # - `pkgs`: the package set the plans' tools come from
 #
-# The plans read `project`, whose components differ from the final ones
-# only by the restore hook, so the flags agree exactly.
+# The plans read each package's config and database from the final
+# project, through the module's own `config`, so that their dependencies
+# are the builds that each package links against, not a second, plain
+# build of each one. Their derivations come from `project`.
 #
 # Example:
 #
@@ -32,7 +35,7 @@ with (import ../../common { inherit lib; });
 
 let prefix = message-prefix { driver = "haskell.nix"; };
 
-    restore-intermediates = import ../restore-intermediates.nix { inherit lib; };
+    restore-intermediates = import ../../fine-grained/restore-intermediates.nix { inherit lib; };
 
     pkgSet = project.pkg-set.config;
 
@@ -84,15 +87,29 @@ let prefix = message-prefix { driver = "haskell.nix"; };
       inherit packages;
     };
 
-    plan = name:
+    # A haskell.nix library component, as its passthru identifies it.
+    isHaskellLibrary = input:
+      builtins.isAttrs input && (input.identifier.component-type or null) == "lib";
+
+    withoutHaskellLibraries = value:
+      if builtins.isList value
+      then lib.filter (input: !isHaskellLibrary input) value
+      else value;
+
+    # Each plan reads its package's config and database from `final`, the
+    # project with every restore, so that its dependencies are the builds
+    # that the package's own build links against. Its derivations come
+    # from the plain project: any use of a final component evaluates its
+    # `preBuild`, the restore of this very plan.
+    plan = final: name:
       let entry = libraryEntry name;
-          package = pkgSet.packages.${entry.id};
+          package = final.packages.${entry.id};
           component = package.components.library;
           built = pkgSet.hsPkgs.${entry.id};
 
           # The call the component's own build configures with, so the
           # database and the dependency flags agree with it.
-          configFiles = pkgSet.hsPkgs.makeConfigFiles {
+          configFiles = final.hsPkgs.makeConfigFiles {
             inherit component;
             inherit (package.package) identifier;
             fullName = "${name}-lib-${name}-${package.package.identifier.version}";
@@ -101,7 +118,7 @@ let prefix = message-prefix { driver = "haskell.nix"; };
             enableDWARF = component.enableDWARF
               && pkgs.stdenv.hostPlatform.isLinux
               && !pkgs.stdenv.hostPlatform.isMusl;
-            prebuilt-depends = pkgSet.prebuilt-depends;
+            prebuilt-depends = final.prebuilt-depends;
           };
 
           # The directory the plan configures in, under the root of the
@@ -112,7 +129,12 @@ let prefix = message-prefix { driver = "haskell.nix"; };
           # The tree the component's own build configures: unpacked,
           # patched, and with any revised cabal file. The copy keeps the
           # whole root, because `prePatch` changes into the subdirectory.
+          # Unpacking and patching need none of the build inputs, which
+          # are the plain project's builds of the dependencies.
           prepared = (pkgs.srcOnly built.components.library).overrideAttrs {
+            nativeBuildInputs = [];
+            buildInputs = [];
+            propagatedBuildInputs = [];
             installPhase = ''cp -pr -- "$NIX_BUILD_TOP/$sourceRoot" "$out"'';
           };
 
@@ -130,9 +152,13 @@ let prefix = message-prefix { driver = "haskell.nix"; };
            build-flags = component.setupBuildFlags;
            shim = fine-grained.ghc-shim { inherit pkgs ghc; };
            tool = fine-grained.tool;
+           # The plan reads the dependencies from `config-files`, and these
+           # lists hold the plain project's builds of them.
+           build-environment = lib.mapAttrs (_: withoutHaskellLibraries)
+             (import ../../fine-grained/build-environment.nix { inherit lib; } built.components.library);
          };
 
-    wrap = name:
+    wrap = final: name:
       let package = pkgSet.packages.${(libraryEntry name).id};
       in {
         # mkForce: the restore replaces any other definition of the
@@ -142,15 +168,15 @@ let prefix = message-prefix { driver = "haskell.nix"; };
           inherit ghc;
           pname = name;
           user-hook = package.preBuild;
-          intermediates = builtins.outputOf (plan name).outPath "out";
+          intermediates = builtins.outputOf (plan final name).outPath "out";
         });
       };
 
     # Baked data behind one guard. haskell.nix evaluates the same module
     # list once per cross target, and only the native one restores.
-    module = { pkgs, ... }: {
+    module = { pkgs, config, ... }: {
       config = lib.mkIf (pkgs.stdenv.hostPlatform == pkgs.stdenv.buildPlatform) {
-        packages = lib.genAttrs names wrap;
+        packages = lib.genAttrs names (wrap config);
       };
     };
 

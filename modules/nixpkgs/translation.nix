@@ -55,7 +55,7 @@ in {
       "fine-grained.tool".via = "`fine-grained-plan`, which every plan hands over to";
       "fine-grained.ghc-shim".via = "applied to this driver's ghc; the compiler a plan's configure records";
       "fine-grained.configure-flags".via = "each plan's configure flags, computed from the package's `packages.<name>` fields";
-      "fine-grained.intermediates".via = "each plan derivation, whose output feeds mkDerivation `previousIntermediates`";
+      "fine-grained.intermediates".via = "each plan derivation, whose output the package's `preBuild` restores";
 
       "packages.*.src".via = "haskell.lib overrideSrc";
 

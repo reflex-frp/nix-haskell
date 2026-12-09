@@ -1,7 +1,9 @@
 # The `preBuild` text that seeds a library build with compiled modules.
 # `Setup build` then reads them, and ghc compiles only what it turns down.
 # The epoch stamp keeps the restored files older than every source: Cabal
-# reads times, though ghc itself reads hashes.
+# reads times, though ghc itself reads hashes. The copy goes into
+# `dist/build` without replacing it: Cabal runs a package's configure script
+# there, before this hook.
 #
 # The component definition outranks the package-level hook that haskell.nix
 # would copy down, so `user-hook` re-includes it, first.
@@ -14,7 +16,7 @@
 #     user-hook = null;
 #     intermediates = builtins.outputOf plan.outPath "out";
 #   }
-#   => "mkdir -p dist\nrm -rf dist/build\ncp -r <plan out>/share/..."
+#   => "mkdir -p dist/build\ncp -r <plan out>/share/.../build/. dist/build/\n..."
 { lib }:
 
 { ghc, pname, user-hook, intermediates }:
@@ -27,9 +29,8 @@ let # Where the nixpkgs Haskell builders write and read intermediates, so
     subdir = "share/haskell/${ghc.version}/${pname}-*/dist";
 
     restore = ''
-      mkdir -p dist
-      rm -rf dist/build
-      cp -r ${intermediates}/${subdir}/build dist/build
+      mkdir -p dist/build
+      cp -r ${intermediates}/${subdir}/build/. dist/build/
       find dist/build -exec chmod u+w {} +
       find dist/build -exec touch -d '1970-01-01T00:00:00Z' {} +
     '';

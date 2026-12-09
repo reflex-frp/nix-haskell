@@ -86,7 +86,7 @@ let translations = import ../../libs/driver/translation.nix { inherit lib; };
     previousIntermediates =
       let relevant = filterAttrs (_: tweaks: tweaks.previousIntermediates != null) cfg.packages;
 
-          restore-intermediates = import ../../libs/haskell-nix/restore-intermediates.nix { inherit lib; };
+          restore-intermediates = import ../../libs/fine-grained/restore-intermediates.nix { inherit lib; };
 
       in mkIf (relevant != {}) {
         modules = [

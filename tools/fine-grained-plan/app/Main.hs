@@ -59,8 +59,10 @@ import System.Environment
   )
 import System.Exit (ExitCode (..))
 import System.FilePath
-  ( makeRelative
+  ( joinPath
+  , makeRelative
   , normalise
+  , splitDirectories
   , takeExtension
   , (</>)
   )
@@ -656,8 +658,11 @@ remapMakefileLine outputDirectory accumulated@(reversedLines, sourceFiles, inclu
             , Map.insert key (T.unpack prerequisite) sourceFiles
             , includedFiles
             )
-        | "/" `T.isPrefixOf` prerequisite || "dist/" `T.isPrefixOf` prerequisite -> accumulated
-        | otherwise -> (reversedLines, sourceFiles, Map.insertWith (<>) key [T.unpack prerequisite] includedFiles)
+        | "/" `T.isPrefixOf` prerequisite || outsidePackageSources includedFile -> accumulated
+        | otherwise -> (reversedLines, sourceFiles, Map.insertWith (<>) key [includedFile] includedFiles)
+        where
+          includedFile :: FilePath
+          includedFile = withoutParentSteps $ T.unpack prerequisite
   where
     targetAndRest :: (Text, Text)
     targetAndRest = T.breakOn " : " line
@@ -694,6 +699,31 @@ isModuleSource sourceExtension prerequisite =
 
 isInterfaceFile :: Text -> Bool
 isInterfaceFile path = any (`T.isSuffixOf` path) [".hi", ".hi-boot", ".dyn_hi", ".dyn_hi-boot"]
+
+-- | A relative path with each @..@ taken back against the directory
+-- before it, as CPP finds a file that a source includes relative to itself.
+--
+-- Example:
+--
+--   withoutParentSteps "src/Internal/Data/Vault/ST/../../../../Data/Vault/ST/ST.h"
+--   => "src/Data/Vault/ST/ST.h"
+--   withoutParentSteps "../include/a.h"
+--   => "../include/a.h"
+withoutParentSteps :: FilePath -> FilePath
+withoutParentSteps = joinPath . reverse . List.foldl' takeParentStep [] . splitDirectories
+
+-- | One component of 'withoutParentSteps', on the kept components in
+-- reverse.
+takeParentStep :: [FilePath] -> FilePath -> [FilePath]
+takeParentStep kept component = case (kept, component) of
+  (previous : rest, "..")
+    | previous /= ".." -> rest
+  _ -> component : kept
+
+-- | Whether a relative path leaves the package or is in its build
+-- directory, whose files every compile derivation already gets.
+outsidePackageSources :: FilePath -> Bool
+outsidePackageSources path = ".." `List.isPrefixOf` path || "dist/" `List.isPrefixOf` path
 
 -- | A module's real source, or else the file at its module path.
 sourcePathOf :: Map (FilePath, Text) FilePath -> Module -> FilePath

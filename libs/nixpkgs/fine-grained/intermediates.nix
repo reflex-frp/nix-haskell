@@ -24,12 +24,19 @@
 
 let ghcCommand = "${ghc}/bin/${ghc.targetPrefix}ghc";
 
+    buildEnvironment = import ../../fine-grained/build-environment.nix { inherit lib; } package;
+
     # Keep the database outside the store. Cabal writes its path into the ghc
     # arguments, and sandstone then moves it into the store and scans it for
     # references. This gives each module derivation its dependencies.
     prepare = pkgs.writeShellScript "fine-grained-plan-${name}" ''
+      # stdenv's setup builds the package's environment from its inputs.
+      # It needs an `out`, which a builder-rpc-v0 build doesn't get.
+      export out="$NIX_BUILD_TOP/unused-out"
+      source "$stdenv/setup"
+
       set -eu
-      export PATH=${pkgs.coreutils}/bin:${pkgs.findutils}/bin:${ghc}/bin
+      export PATH="$PATH:${pkgs.coreutils}/bin:${pkgs.findutils}/bin:${ghc}/bin"
 
       if [ ! -d "$src" ]; then
         echo "a fine-grained build needs a source directory, and got: $src" >&2
@@ -50,11 +57,16 @@ let ghcCommand = "${ghc}/bin/${ghc.targetPrefix}ghc";
       cp -r --no-preserve=mode "$src" work
       cd work
 
-      if [ ! -e Setup.hs ] && [ ! -e Setup.lhs ]; then
+      if [ -e Setup.hs ]; then
+        setupSource=Setup.hs
+      elif [ -e Setup.lhs ]; then
+        setupSource=Setup.lhs
+      else
+        setupSource=Setup.hs
         echo 'import Distribution.Simple' > Setup.hs
         echo 'main = defaultMain' >> Setup.hs
       fi
-      ${ghcCommand} --make -o Setup Setup.hs
+      ${ghcCommand} --make -o Setup "$setupSource"
 
       ./Setup configure \
         --with-ghc=${shim}/bin/ghc \
@@ -66,7 +78,7 @@ let ghcCommand = "${ghc}/bin/${ghc.targetPrefix}ghc";
       exec ${tool}/bin/fine-grained-plan
     '';
 
-in builtins.derivation {
+in builtins.derivation (buildEnvironment // {
   # Sandstone names its derivation from this name. The name must end in
   # `.drv`, because the output is a derivation.
   name = "${name}-${package.version}-intermediates.drv";
@@ -98,4 +110,4 @@ in builtins.derivation {
   __contentAddressed = true;
   outputHashMode = "text";
   outputHashAlgo = "sha256";
-}
+})

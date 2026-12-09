@@ -3921,7 +3921,8 @@ per driver\. The nixpkgs call carries ` name `, ` package `,
 ` dependencies `, ` ghc `, ` shim `, ` tool `, ` configure-flags ` and
 ` pkgs `\. The haskell\.nix call carries ` name `, ` version `,
 ` src `, ` subdir `, ` setup `, ` config-files `, ` build-flags `,
-` ghc `, ` shim `, ` tool `, ` configure-flags ` and ` pkgs `\.
+` ghc `, ` shim `, ` tool `, ` configure-flags `, ` build-environment `
+and ` pkgs `\.
 
 
 

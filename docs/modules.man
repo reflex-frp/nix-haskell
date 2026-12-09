@@ -2808,8 +2808,8 @@ The nixpkgs call carries \f[CR]name\f[R], \f[CR]package\f[R],
 The haskell.nix call carries \f[CR]name\f[R], \f[CR]version\f[R],
 \f[CR]src\f[R], \f[CR]subdir\f[R], \f[CR]setup\f[R],
 \f[CR]config\-files\f[R], \f[CR]build\-flags\f[R], \f[CR]ghc\f[R],
-\f[CR]shim\f[R], \f[CR]tool\f[R], \f[CR]configure\-flags\f[R] and
-\f[CR]pkgs\f[R].
+\f[CR]shim\f[R], \f[CR]tool\f[R], \f[CR]configure\-flags\f[R],
+\f[CR]build\-environment\f[R] and \f[CR]pkgs\f[R].
 .PP
 \f[I]Type:\f[R] function that evaluates to a(n) raw value
 .PP

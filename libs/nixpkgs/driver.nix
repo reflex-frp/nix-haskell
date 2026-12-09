@@ -264,6 +264,8 @@ let compose = pkgs.haskell.lib.compose;
 
     fineGrained = common.fine-grained;
 
+    restoreIntermediates = import ../fine-grained/restore-intermediates.nix { inherit lib; };
+
     fineGrainedShim = fineGrained.ghc-shim {
       inherit pkgs;
       ghc = haskellPackages.ghc;
@@ -317,8 +319,17 @@ let compose = pkgs.haskell.lib.compose;
             in if !(super ? ${name}) || package == null
                then throw (prefix ("fine-grained builds select a package the"
                       + " set carries no build for: ${name}"))
-               else compose.overrideCabal (_: {
-                      previousIntermediates = builtins.outputOf intermediates.outPath "out";
+               else compose.overrideCabal (drv: {
+                      # Not mkDerivation's `previousIntermediates`, whose
+                      # restore replaces `dist/build` and so drops what the
+                      # package's configure script wrote there.
+                      previousIntermediates = null;
+                      preBuild = restoreIntermediates {
+                        ghc = haskellPackages.ghc;
+                        pname = package.pname;
+                        user-hook = drv.preBuild or null;
+                        intermediates = builtins.outputOf intermediates.outPath "out";
+                      };
                     }) package;
 
       in lib.genAttrs fineGrainedNames plan;

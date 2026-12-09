@@ -20,13 +20,14 @@
 #     shim = <ghc shim>;
 #     tool = <sandstone>;
 #     configure-flags = "lib:frontend --enable-shared";
+#     build-environment = import ../../fine-grained/build-environment.nix { inherit lib; } <the library component>;
 #     inherit pkgs;
 #   }
 #   => <derivation frontend-0.1.0.0-intermediates.drv>
 { lib }:
 
 { name, version, src, subdir, setup, config-files, build-flags
-, ghc, shim, tool, configure-flags, pkgs }:
+, ghc, shim, tool, configure-flags, build-environment, pkgs }:
 
 let ghcCommand = "${ghc}/bin/${ghc.targetPrefix}ghc";
 
@@ -36,8 +37,13 @@ let ghcCommand = "${ghc}/bin/${ghc.targetPrefix}ghc";
     # gives each module derivation its dependencies, so the plan copies
     # the database out and drops the file's own `--package-db=` flags.
     prepare = pkgs.writeShellScript "fine-grained-plan-${name}" ''
+      # stdenv's setup builds the package's environment from its inputs.
+      # It needs an `out`, which a builder-rpc-v0 build doesn't get.
+      export out="$NIX_BUILD_TOP/unused-out"
+      source "$stdenv/setup"
+
       set -eu
-      export PATH=${pkgs.coreutils}/bin:${ghc}/bin
+      export PATH="$PATH:${pkgs.coreutils}/bin:${ghc}/bin"
 
       if [ ! -d "$src" ]; then
         echo "a fine-grained build needs a source directory, and got: $src" >&2
@@ -76,7 +82,7 @@ let ghcCommand = "${ghc}/bin/${ghc.targetPrefix}ghc";
       exec ${tool}/bin/fine-grained-plan
     '';
 
-in builtins.derivation ({
+in builtins.derivation (build-environment // {
   # Sandstone names its derivation from this name. The name must end in
   # `.drv`, because the output is a derivation.
   name = "${name}-${version}-intermediates.drv";

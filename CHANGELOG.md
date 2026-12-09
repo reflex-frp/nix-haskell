@@ -124,6 +124,22 @@
   signal 9", most often under load. A module's script ended in `cp`, which
   closes the build's log before it exits, and Nix kills a builder whose log
   has ended. Sandstone now ends every script with a shell builtin.
+- A fine-grained plan failed for a package with a `./configure` script or
+  pkg-config dependencies, because it configured without the package's
+  build environment. A plan now sources stdenv's setup with the package's
+  inputs.
+- Restoring a plan replaced `dist/build`, where Cabal 3.14 and later runs
+  a package's configure script, so the files that the script wrote there
+  were lost. The restore now copies into `dist/build`. The nixpkgs driver
+  restores through `preBuild`, as the haskell.nix driver does, not through
+  mkDerivation `previousIntermediates`.
+- The nixpkgs driver's plan compiled `Setup.hs` for a package that ships
+  `Setup.lhs`.
+- A module that includes a file by a path with `..` failed to compile in
+  a fine-grained build, because its compile derivation lacked the file.
+- Under `fine-grained.enable = "all"`, the haskell.nix driver built every
+  dependency twice: once for the project, and once plain for the plans.
+  Plans now read each package's database from the final project.
 
 ## Release 1.0
 
