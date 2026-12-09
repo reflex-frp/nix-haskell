@@ -73,3 +73,15 @@ nix-shell -A nixpkgs
 ```
 
 or through the flake: `nix develop` / `nix develop .#nixpkgs`.
+
+## Manual
+
+`man` shows the nix-haskell options with this project's values:
+
+```bash
+nix run -f . man                                 # every option
+nix run -f . man -- --set                        # only what project.nix sets
+nix run -f . man -- nixpkgs.packages.reflex-dom  # one option or prefix, in full
+```
+
+or through the flake: `nix run .#man -- --set`.

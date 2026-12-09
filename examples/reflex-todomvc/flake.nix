@@ -50,6 +50,9 @@
           # ghc-wasm-meta pin instead of the drivers' own compilers.
           haskell-nix-wasm-meta = todomvcExe project.haskell-nix-wasm-meta.projectCross.wasi32;
           nixpkgs-wasm-meta = project.nixpkgs-wasm-meta.projectCross.wasi32.packages.reflex-todomvc;
+
+          # The options with this project's values, as the command `man`.
+          man = project.man;
         });
 
       devShells = eachSystem (system:

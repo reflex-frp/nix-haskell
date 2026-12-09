@@ -86,6 +86,12 @@ in {
   pkgs = evaluated._module.args.pkgs;
 
   manual = docs;
+
+  # The manual of this project's configured values, as the command `man`.
+  man = import ./libs/configured-manual {
+    inherit pkgs;
+    inherit (evaluated) options config;
+  };
 } // drivers
   // {
     project = projects;

@@ -15,4 +15,7 @@ in {
 
   haskell-nix-wasm-meta = project.haskell-nix.project.override wasm-meta;
   nixpkgs-wasm-meta = project.nixpkgs.project.override wasm-meta;
+
+  # The options with this project's values, as the command `man`.
+  man = project.man;
 }

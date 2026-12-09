@@ -8,10 +8,12 @@ module:
 let inputsWithPkgs = inputs // { inherit pkgs; };
 
     systemDefault = {
+      _file = ./eval.nix;
       config.system = pkgs.lib.mkDefault system;
     };
 
     argsFromConfig = { config, ... }: {
+      _file = ./eval.nix;
       _module.args.system = pkgs.lib.mkDefault config.system;
       _module.args.pkgs = pkgs.lib.mkDefault config.inputs.pkgs;
       # The project's own config, which a driver mirror replaces with the
@@ -20,6 +22,7 @@ let inputsWithPkgs = inputs // { inherit pkgs; };
     };
 
     inputDefaults = { lib, ... }: {
+      _file = ./eval.nix;
       config.inputs = lib.mapAttrs (_: lib.mkDefault) inputsWithPkgs;
     };
 

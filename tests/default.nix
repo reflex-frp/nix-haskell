@@ -31,6 +31,8 @@
 #   shipped-spec                which driver and platform a shipped patch or
 #                               compiler reaches, from the scope that enables
 #                               it (pure eval)
+#   configured-manual-spec      a project's `man` command lists what the
+#                               project sets, and prints an option whole
 #   every-option-<driver>       the every-option fixture instantiates through
 #                               the driver's whole translation (no compiling)
 #   hello-<driver>              the hello example builds
@@ -869,6 +871,31 @@ let eval = import ../eval.nix { inherit system pkgs inputs; };
          else throw (concatStringsSep "\n" failures);
 
     # ------------------------------------------------------------------------
+    # configured-manual-spec
+    # ------------------------------------------------------------------------
+
+    # A project's `man` command: the page of what the project sets lists an
+    # entry it wrote and none it left alone, and an option prints with its
+    # whole value.
+    configured-manual-spec =
+      let man = (import ../. { inherit system inputs pkgs; } [
+            (import ../examples/hello/project.nix)
+            { packages.hello.flags.demo = true; }
+          ]).man;
+      in pkgs.runCommand "configured-manual-spec" {} ''
+        export MANPAGER=cat MANWIDTH=200 HOME=$TMPDIR
+        ${man}/bin/man --set > set
+        ${man}/bin/man packages.hello.flags > flags
+        grep -q 'packages.hello.flags' set
+        if grep -q 'packages.hello.components' set; then
+          echo "the page of what the project sets lists an entry it left alone" >&2
+          exit 1
+        fi
+        grep -q 'demo = true' flags
+        echo ok > $out
+      '';
+
+    # ------------------------------------------------------------------------
     # every-option
     # ------------------------------------------------------------------------
 
@@ -884,7 +911,7 @@ in {
   # --------------------------------------------------------------------------
 
   inherit translation-totality upstream-paths condition-spec compiler-spec bundle-optimizer-spec bundle-optimizers;
-  inherit package-arguments-spec cross-target-row-spec fine-grained-spec shipped-spec;
+  inherit package-arguments-spec cross-target-row-spec fine-grained-spec shipped-spec configured-manual-spec;
 
   every-option-haskell-nix = every-option "haskell-nix";
   every-option-nixpkgs = every-option "nixpkgs";

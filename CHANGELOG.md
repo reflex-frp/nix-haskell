@@ -30,6 +30,10 @@
   `content-addressed` and `fine-grained.enable`, and for a package that
   decides for itself. `--arg content-addressed true` adds the rows without
   fine-grained builds.
+- `man` on a project's result: a command that shows the options with the
+  project's own values. `man --set` shows only the options the project
+  sets, and `man <option>` prints an option, or every option under it, in
+  full. An option with entries is listed once for each entry.
 
 ### Changed
 

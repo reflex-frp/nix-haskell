@@ -50,6 +50,7 @@ The result is an attribute set:
   project          # Per-driver projects (project.haskell-nix, project.nixpkgs)
   ghcWithPackages  # Per-driver ghcWithPackages
   manual           # Documentation (manual.man, manual.md, manual.view)
+  man              # The command `man`: the options with this project's values
 }
 ```
 
@@ -886,6 +887,39 @@ nix run --no-write-lock-file github:reflex-frp/nix-haskell#manual-view
 ```
 
 or [docs/modules.md](docs/modules.md)
+
+A project's own values are in the `man` attribute of its nix-haskell
+result. It is a command:
+
+- `man` opens a page of every option, with this project's value where it
+  sets one.
+- `man --set` opens a page of only the options this project sets.
+- `man <option>` prints that option, or every option under it, with its
+  whole value. The pages cut a long value.
+
+Values show per entry: one for each package the project names, such as
+`packages.my-app.flags`, and one for each field it sets in a set of
+options, such as `shell.withHoogle`. What the project sets for one driver,
+such as `nixpkgs.packages`, is listed too.
+
+With plain Nix:
+
+```console
+$ nix-build -E '(import ./nix-haskell {} (import ./project.nix)).man'
+$ ./result/bin/man --set
+$ nix run --impure --expr '(import ./nix-haskell {} (import ./project.nix)).man' '' -- --set
+```
+
+With flakes, `nix-haskell.lib.<system>.man` takes the project module, so a
+flake can offer it as a package:
+
+```nix
+packages.x86_64-linux.man = nix-haskell.lib.x86_64-linux.man ./project.nix;
+```
+
+```console
+$ nix run .#man -- packages.my-app
+```
 
 
 > **P.S.** The name is nothing clever: just the generic `{tool}-{lang}`
