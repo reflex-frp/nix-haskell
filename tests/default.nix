@@ -35,6 +35,9 @@
 #                               project sets, and prints an option whole
 #   every-option-<driver>       the every-option fixture instantiates through
 #                               the driver's whole translation (no compiling)
+#   fine-grained-closure        under the `all` scope, the haskell.nix
+#                               fine-grained example builds its dependency
+#                               once (needs `builtins.outputOf`)
 #   hello-<driver>              the hello example builds
 #
 # Runnable without the flake: nix-build tests -A translation-totality
@@ -492,7 +495,8 @@ let eval = import ../eval.nix { inherit system pkgs inputs; };
               ghc = pkgs.haskellPackages.ghc;
             };
 
-          # Profiling on would warn, and the warning is not what this reads.
+          # Documentation on would warn, and the warning is not what this
+          # reads. Profiling off is a field that the checks below read.
           quiet = {
             enableLibraryProfiling = false;
             doHaddock = false;
@@ -621,6 +625,48 @@ let eval = import ../eval.nix { inherit system pkgs inputs; };
       in if failed == []
          then pkgs.runCommand "fine-grained-spec" {} "echo ok > $out"
          else throw "fine-grained: ${concatStringsSep ", " failed}";
+
+    # ------------------------------------------------------------------------
+    # fine-grained-closure
+    # ------------------------------------------------------------------------
+
+    # Under the `all` scope, a haskell.nix plan reads the dependency builds
+    # that its package links against, so the fine-grained example's library
+    # builds its dependency `safe` once, not again in a plain build for the
+    # plan. The walk follows only haskell.nix's own derivations. A plan sits
+    # behind `builtins.outputOf`.
+    fine-grained-closure =
+      let library = (eval [
+            (import ../examples/fine-grained/project.nix)
+            { fine-grained.enable = mkForce "all"; }
+          ]).config.haskell-nix.project.hsPkgs.fine-grained.components.library;
+
+          # A store path read with its own context, as pure evaluation needs.
+          readStorePath = path:
+            builtins.readFile (builtins.appendContext path { ${path} = { path = true; }; });
+
+          # The derivation paths that a derivation's file names.
+          namedDerivations = drvPath:
+            map head (filter isList
+              (builtins.split "(/nix/store/[a-z0-9]{32}-[^\"!^]*\\.drv)" (readStorePath drvPath)));
+
+          isHaskellNixDerivation = drvPath:
+            builtins.match ".*(-lib-|-exe-|-setup|-config|-source|fine-grained-plan-|-intermediates).*" drvPath != null;
+
+          closure = builtins.genericClosure {
+            startSet = [ { key = builtins.unsafeDiscardStringContext library.drvPath; } ];
+            operator = item:
+              map (drvPath: { key = drvPath; })
+                (filter isHaskellNixDerivation (namedDerivations item.key));
+          };
+
+          builds = length (filter
+            (item: builtins.match ".*-safe-lib-safe-[0-9.]*\\.drv" item.key != null)
+            closure);
+
+      in if builds == 1
+         then pkgs.runCommand "fine-grained-closure" {} "echo ok > $out"
+         else throw "fine-grained-closure: the library's closure builds safe ${toString builds} times, not once";
 
     # ------------------------------------------------------------------------
     # cross-target-row-spec
@@ -918,4 +964,9 @@ in {
 
   hello-nixpkgs = hello.config.nixpkgs.project.packages.hello;
   hello-haskell-nix = hello.config."haskell-nix".project.hsPkgs.hello.components.exes.hello;
+
+} // optionalAttrs (builtins ? outputOf) {
+
+  inherit fine-grained-closure;
+
 }

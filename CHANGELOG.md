@@ -60,6 +60,10 @@
   turns on Template Haskell also gets the objects of the modules it imports
   and the package's files, and every module gets the package's headers and
   the files that CPP includes into it.
+- A fine-grained plan holds every build way that Cabal compiles, the
+  profiling way included, so a package with profiling libraries no longer
+  compiles every module a second time. The drivers no longer warn about
+  profiling.
 - Pins: haskell.nix `8e273fa`, nixpkgs `ac588ef` (nixos-26.05),
   ghc-wasm-meta `8079eb96`, sandstone `790dbf7`
   (`cabal-sandstone-backend-wip`).

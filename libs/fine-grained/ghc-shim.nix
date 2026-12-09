@@ -1,6 +1,7 @@
-# The compiler that a plan's configure records. It writes the ghc arguments
-# to `ghc-args.bin`, then stops at the first `--make`. This keeps a second
-# way, such as profiling, from replacing the file. Other calls pass through.
+# The compiler that a plan's configure records. It saves the arguments of
+# each `--make` call, one way each, to `ghc-args-<n>.bin` in call order, and
+# compiles nothing for it. Setup then goes on to its next way, and fails
+# once it links. Other calls pass through.
 #
 # Example:
 #
@@ -11,10 +12,14 @@
 pkgs.writeShellScriptBin "ghc" ''
   for argument in "$@"; do
     if [ "$argument" = --make ]; then
+      call=0
+      while [ -e "ghc-args-$call.bin" ]; do
+        call=$((call + 1))
+      done
       for dumped in "$@"; do
         printf '%s\0' "$dumped"
-      done > ghc-args.bin
-      exit 1
+      done > "ghc-args-$call.bin"
+      exit 0
     fi
   done
 

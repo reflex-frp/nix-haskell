@@ -26,6 +26,7 @@ import Data.Graph
   , vertices
   )
 import Data.List qualified as List
+import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NEL
 import Data.Map (Map)
 import Data.Map qualified as Map
@@ -172,11 +173,11 @@ data Inputs = Inputs
   -- ^ The target and flags of the package's own @Setup build@.
   }
 
--- | How @Setup build@ ended under the shim, which saves ghc's first call
--- and stops the build there.
+-- | How @Setup build@ ended under the shim, which saves each of ghc's
+-- @--make@ calls and compiles nothing.
 data SetupBuild
-  = CalledGhc [Text]
-  -- ^ The arguments of the call.
+  = CalledGhc (NonEmpty [Text])
+  -- ^ The arguments of each call, one way each, in order.
   | CalledNoGhc
   -- ^ A library with no modules of its own, such as one that only
   -- re-exports its sublibraries' modules.
@@ -186,10 +187,9 @@ data SetupBuild
 data Modules = Modules
   { graph :: Graph
   , lookupVertex :: Vertex -> (Module, Module, [Module])
-  , flags :: [Text]
-  -- ^ The flags of ghc's call, without its modules.
+  , calls :: NonEmpty GhcCall
+  -- ^ ghc's calls, one way each, in order.
   , outputDirectory :: Text
-  , outputSuffixes :: [OutputSuffixes]
   , sourceFiles :: Map (FilePath, Text) FilePath
   -- ^ The real source of a module, by module path and source extension.
   , includedFiles :: Map (FilePath, Text) [FilePath]
@@ -199,6 +199,13 @@ data Modules = Modules
   , spliceInputs :: [FilePath]
   -- ^ The package's files that a splice can read.
   , sharedDist :: FilePath
+  }
+
+-- | One of ghc's calls, as a module's compile derivation repeats it.
+data GhcCall = GhcCall
+  { flags :: [Text]
+  -- ^ Without the call's modules.
+  , outputSuffixes :: [OutputSuffixes]
   }
 
 -- --------------------------------------------------------------------------
@@ -230,29 +237,32 @@ runSetupBuild :: [String] -> IO SetupBuild
 runSetupBuild buildArguments = do
   (_, _, _, process) <- createProcess $ proc "./Setup" ("build" : buildArguments)
   code <- waitForProcess process
-  saved <- doesFileExist ghcArgumentsFile
+  saved <- savedGhcCalls 0
 
-  case (saved, code) of
-    (True, _) -> CalledGhc . argumentsFromDump <$> BS.readFile ghcArgumentsFile
-    (False, ExitSuccess) -> pure CalledNoGhc
-    (False, ExitFailure _) -> fail $ "Setup build failed before it called ghc, with " <> show code
+  case (NEL.nonEmpty saved, code) of
+    (Just calls, _) -> pure $ CalledGhc calls
+    (Nothing, ExitSuccess) -> pure CalledNoGhc
+    (Nothing, ExitFailure _) -> fail $ "Setup build failed before it called ghc, with " <> show code
 
 -- | Reads the module graph with @ghc -M@, run with the flags of ghc's
 -- call, and the package's files that compiling the modules needs.
-readModules :: StorePath -> FilePath -> [Text] -> IO Modules
+readModules :: StorePath -> FilePath -> NonEmpty [Text] -> IO Modules
 readModules ghc buildTop arguments = do
-  let callFlags :: [Text]
-      callFlags = dropParallelFlags $ List.delete "--make" arguments
+  let callFlags :: NonEmpty [Text]
+      callFlags = dropParallelFlags . List.delete "--make" <$> arguments
+
+      firstFlags :: [Text]
+      firstFlags = NEL.head callFlags
 
       outputDirectory :: Text
-      outputDirectory = flagValue "-odir" "." callFlags
+      outputDirectory = flagValue "-odir" "." firstFlags
 
       makefilePath :: FilePath
       makefilePath = buildTop </> "module-graph.mk"
 
   initInplaceDatabase ghc
   callProcess (ghcProgram ghc "ghc") $
-    ["-M", "-include-cpp-deps", "-dep-makefile", makefilePath] <> (T.unpack <$> callFlags)
+    ["-M", "-include-cpp-deps", "-dep-makefile", makefilePath] <> (T.unpack <$> firstFlags)
 
   (makefile, sourceFiles, includedFiles) <- remapMakefile outputDirectory <$> T.readFile makefilePath
   (graph, lookupVertex) <- case parseMakefile makefile of
@@ -262,20 +272,22 @@ readModules ghc buildTop arguments = do
   let modules :: [Module]
       modules = moduleOf lookupVertex <$> vertices graph
 
-      flags :: [Text]
-      flags = filter (`notElem` (dotted <$> modules)) callFlags
+      calls :: NonEmpty GhcCall
+      calls = ghcCall (dotted <$> modules) <$> callFlags
 
-  headers <- includeDirectoryHeaders $ packageIncludeDirectories flags
-  spliceModules <- modulesWithSplices flags sourceFiles modules
+      firstCall :: GhcCall
+      firstCall = NEL.head calls
+
+  headers <- includeDirectoryHeaders $ packageIncludeDirectories firstCall.flags
+  spliceModules <- modulesWithSplices firstCall.flags sourceFiles modules
   spliceInputs <- packageSpliceInputs
   sharedDist <- sharedDistDirectory buildTop sourceFiles
 
   pure Modules
     { graph
     , lookupVertex
-    , flags
+    , calls
     , outputDirectory
-    , outputSuffixes = outputSuffixesOf flags
     , sourceFiles
     , includedFiles
     , headers
@@ -297,7 +309,8 @@ writePlan inputs buildTop work modules = do
 -- collects their objects and interfaces into one tree.
 writeModuleTree :: Inputs -> FilePath -> FilePath -> Modules -> BuilderRpcM SingleDerivedPath
 writeModuleTree inputs buildTop work modules = do
-  flags <- storedFlags modules.flags
+  calls <- for modules.calls $ \call ->
+    ModuleCompileCall <$> storedFlags call.flags <*> pure call.outputSuffixes
   dist <- insertFileOrFail modules.sharedDist "dist"
   headerEntries <- listedFilesEntry work "headers" modules.headers
   spliceEntries <- listedFilesEntry work "splice-inputs" modules.spliceInputs
@@ -307,7 +320,7 @@ writeModuleTree inputs buildTop work modules = do
       entries = WorkingDirectoryEntry "dist" (SingleDerivedPath_Opaque dist) "" : headerEntries
 
       options :: CompileOptions
-      options = compileOptions inputs (T.pack $ makeRelative buildTop work) modules flags entries
+      options = compileOptions inputs (T.pack $ makeRelative buildTop work) modules (toList calls) entries
 
       inputsOf :: Module -> ModuleInputs
       inputsOf = moduleInputsOf modules.spliceModules spliceEntries includedEntries
@@ -328,22 +341,22 @@ writeModuleTree inputs buildTop work modules = do
   tree <- writeModuleTreeDerivation storeDir remoteStoreOps options treeName memo
   pure $ SingleDerivedPath_Built (SingleDerivedPath_Opaque tree) out
 
--- | Compile each module with ghc's call, in the working directory that
+-- | Compile each module with ghc's calls, in the working directory that
 -- the plan configured, relative to the build directory. Flags with
 -- absolute paths into that directory then find the same files.
 compileOptions
   :: Inputs
   -> Text
   -> Modules
-  -> [ContextText]
+  -> [ModuleCompileCall]
   -> [WorkingDirectoryEntry]
   -> CompileOptions
-compileOptions inputs workingDirectory modules flags entries = CompileOptions
+compileOptions inputs workingDirectory modules calls entries = CompileOptions
   { ghcPath = SingleDerivedPath_Opaque inputs.ghc
   , bashPath = inputs.bash
   , coreutilsPath = inputs.coreutils
   , buildPlatform = inputs.platform
-  , moduleCompileCalls = [ModuleCompileCall flags modules.outputSuffixes]
+  , moduleCompileCalls = calls
   , workingDirectory
   , outputDirectory = modules.outputDirectory
   , flagInputs = []
@@ -455,9 +468,29 @@ planNameFromDerivationName name = case T.stripSuffix ".drv" name of
   Nothing -> fail $ "the plan derivation's name must end in .drv, because its output is a derivation: " <> show name
   Just planName -> either (fail . show) pure $ mkStorePathName planName
 
+-- | The calls that the shim saved, from the given number on.
+savedGhcCalls :: Int -> IO [[Text]]
+savedGhcCalls call = do
+  let file :: FilePath
+      file = ghcArgumentsFile call
+
+  exists <- doesFileExist file
+  if exists
+    then (:) . argumentsFromDump <$> BS.readFile file <*> savedGhcCalls (call + 1)
+    else pure []
+
 -- | The shim writes each argument followed by a NUL byte.
 argumentsFromDump :: BS.ByteString -> [Text]
 argumentsFromDump = fmap T.decodeUtf8 . filter (not . BS.null) . BS.split 0
+
+-- | Where the shim saves a call, in the configured tree.
+--
+-- Example:
+--
+--   ghcArgumentsFile 1
+--   => "ghc-args-1.bin"
+ghcArgumentsFile :: Int -> FilePath
+ghcArgumentsFile call = "ghc-args-" <> show call <> ".bin"
 
 -- | The flags name the package's in-place database, which Setup creates
 -- only when it registers a component, and ghc stops when it's missing.
@@ -751,6 +784,14 @@ dotted m = T.intercalate "." $ NEL.toList $ moduleName m
 -- Flags
 -- --------------------------------------------------------------------------
 
+-- | One of ghc's calls without the modules it lists, since a compile
+-- derivation names its own module.
+ghcCall :: [Text] -> [Text] -> GhcCall
+ghcCall moduleNames callFlags =
+  let flags :: [Text]
+      flags = filter (`notElem` moduleNames) callFlags
+  in GhcCall flags (outputSuffixesOf flags)
+
 -- | The value of a flag that takes one, as its last occurrence gives it,
 -- or else the default.
 --
@@ -828,10 +869,6 @@ dropParallelFlags = go
 -- --------------------------------------------------------------------------
 -- Constants
 -- --------------------------------------------------------------------------
-
--- | Where the shim saves ghc's call, in the configured tree.
-ghcArgumentsFile :: FilePath
-ghcArgumentsFile = "ghc-args.bin"
 
 inplaceDatabase :: FilePath
 inplaceDatabase = "dist/package.conf.inplace"

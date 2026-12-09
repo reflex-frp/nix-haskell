@@ -20,11 +20,7 @@
 
 { name, component, ghc, pkgs }:
 
-with (import ../../common { inherit lib; });
-
 let platform = pkgs.stdenv.hostPlatform;
-
-    prefix = message-prefix { driver = "haskell.nix"; };
 
     feature = enabled: flag: "--${if enabled then "enable" else "disable"}-${flag}";
 
@@ -68,13 +64,4 @@ let platform = pkgs.stdenv.hostPlatform;
        ++ (ghc.extraConfigureFlags or [])
        ++ stanzaOptions);
 
-    # The shim stops Cabal at its first `--make`, so the modules hold one
-    # way. Cabal compiles the profiling way after that one.
-    profilingCost = prefix ("fine-grained builds of `${name}` plan one build"
-      + " way, so its profiling libraries compile every module a second time."
-      + " Set `packages.${name}.enableLibraryProfiling` and"
-      + " `packages.${name}.enableProfiling` to false.");
-
-    costs = lib.optional profiling profilingCost;
-
-in lib.foldl' (value: cost: lib.warn cost value) flags costs
+in flags

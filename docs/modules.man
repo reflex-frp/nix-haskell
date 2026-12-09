@@ -2692,11 +2692,6 @@ Evaluation reads \f[CR]builtins.outputOf\f[R], and the builds need Nix
 \f[CR]dynamic\-derivations\f[R] on and the \f[CR]builder\-rpc\-v0\f[R]
 system feature.
 .PP
-The modules hold the ways of one \f[CR]Setup build\f[R], so a package
-that keeps \f[CR]packages.<name>.enableLibraryProfiling\f[R] on compiles
-every module a second time.
-The drivers warn when that happens.
-.PP
 \f[I]Type:\f[R] submodule
 .PP
 \f[I]Default:\f[R]

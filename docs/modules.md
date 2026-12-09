@@ -3780,10 +3780,6 @@ that a change to one module rebuilds one module\. Evaluation reads
 ` ca-derivations ` and ` dynamic-derivations ` on and the
 ` builder-rpc-v0 ` system feature\.
 
-The modules hold the ways of one ` Setup build `, so a package that
-keeps ` packages.<name>.enableLibraryProfiling ` on compiles every
-module a second time\. The drivers warn when that happens\.
-
 
 
 *Type:*

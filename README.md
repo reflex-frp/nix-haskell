@@ -458,17 +458,8 @@ module it takes from the plan is not listed at all, and a module it turns
 down reads `Compiling <module> ... [Flags changed]`. Every module listed
 that way is work the plan did twice.
 
-Profiling is the usual case of that. Nixpkgs builds profiling libraries by
-default, Cabal compiles that way after the way a plan captures, and the
-package's own build then compiles every module a second time. haskell.nix
-leaves profiling off by default. The drivers warn, and the remedy is per
-package:
-
-```nix
-packages.<name>.enableLibraryProfiling = false;
-```
-
-Documentation costs the same under the nixpkgs driver, for another reason.
+A plan holds every build way that Cabal compiles, the profiling way
+included. Documentation still costs a second read under the nixpkgs driver.
 Haddock reads sources rather than compiled modules, so it reads every
 module again whatever a plan holds. Turn it off per package where that
 matters. The haskell.nix driver builds haddock as a separate derivation,

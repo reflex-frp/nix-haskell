@@ -83,12 +83,6 @@ let platform = pkgs.stdenv.hostPlatform;
       (assignments ++ ways ++ detail ++ interfaces ++ determinism ++ stanzaOptions
        ++ (tweaks.configureFlags or []));
 
-    # The shim stops Cabal at its first `--make`, so the modules hold one
-    # way. Cabal compiles the profiling way after that one.
-    profilingCost = prefix ("fine-grained builds of `${name}` plan one build"
-      + " way, so its profiling libraries compile every module a second time."
-      + " Set `packages.${name}.enableLibraryProfiling` to false.");
-
     # Haddock reads sources rather than compiled modules, so no plan reaches
     # it.
     haddockCost = prefix ("fine-grained builds of `${name}` leave its"
@@ -97,7 +91,6 @@ let platform = pkgs.stdenv.hostPlatform;
 
     # What the package pays for on top of the modules a plan holds.
     costs =
-      lib.optional profiling profilingCost
-      ++ lib.optional haddockPhase haddockCost;
+      lib.optional haddockPhase haddockCost;
 
 in lib.foldl' (value: cost: lib.warn cost value) flags costs

@@ -29,10 +29,6 @@ in {
       `builtins.outputOf`, and the builds need Nix 2.36 or later with
       `ca-derivations` and `dynamic-derivations` on and the
       `builder-rpc-v0` system feature.
-
-      The modules hold the ways of one `Setup build`, so a package that
-      keeps `packages.<name>.enableLibraryProfiling` on compiles every
-      module a second time. The drivers warn when that happens.
     '';
     type = types.submodule {
       options = {
