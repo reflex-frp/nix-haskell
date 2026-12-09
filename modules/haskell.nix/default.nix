@@ -42,21 +42,7 @@ let cfg = config."haskell-nix";
 
     setProjectOptions = filterAttrs (_: option: option.highestPrio < optionDefaultPriority) projectOptions;
 
-    projectDefinitions = mapAttrs (name: option: mkOverride option.highestPrio (withHlsUnitIds name option.value)) setProjectOptions;
-
-    # haskell.nix can generate non-unique unit IDs, ultimately leading to
-    # undefined symbol errors from HLS when using Template Haskell. So we force
-    # HLS dependencies to have distinct IDs. We can remove this workaround when
-    # we switch to haskell.nix's v2 builder.
-    withHlsUnitIds = name: value:
-      if name == "shell" && value ? tools.haskell-language-server
-      then value // {
-        tools = value.tools // {
-          haskell-language-server = toolModules value.tools.haskell-language-server
-            ++ [ { modules = [ { configureFlags = [ "--ipid=\\$pkgid-hls" ]; } ]; } ];
-        };
-      }
-      else value;
+    projectDefinitions = mapAttrs (_: option: mkOverride option.highestPrio option.value) setProjectOptions;
 
     # haskell.nix builds shell tools in their own projects, keyed only by
     # `compiler-nix-name` (default selection: `haskell-nix.compiler.<name>`).
